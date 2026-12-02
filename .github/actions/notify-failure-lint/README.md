@@ -37,10 +37,16 @@ a 40-character commit SHA. Workflows triggered only by `pull_request`
 (failures already show as PR status checks) and/or `workflow_call` (the
 reusable workflow's caller announces) are out of scope.
 
-The canonical `if:` guard is
-`${{ !cancelled() && contains(needs.*.result, 'failure') && github.event_name != 'pull_request' }}`
-— it fires on push, schedule, and `workflow_dispatch` failures, excluding
-only `pull_request`.
+The `if:` guard is one of two canonical forms:
+
+- `${{ !cancelled() && contains(needs.*.result, 'failure') && github.event_name != 'pull_request' }}`
+- `${{ !cancelled() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')) && github.event_name != 'pull_request' }}`
+
+Both fire on push, schedule, and `workflow_dispatch` failures, excluding
+only `pull_request`. The second also fires for a job that timed out. GitHub
+ends such a job with the result `cancelled`, and the run itself is not
+cancelled. A run that a person cancels fires neither guard, because
+`!cancelled()` is false.
 
 **C — No workflow enumeration.** Two limbs. The `on:` block must not carry a
 `workflow_run.workflows` list, *and* a job containing a `slack-notify` step
