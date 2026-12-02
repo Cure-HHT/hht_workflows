@@ -67,6 +67,18 @@ CANONICAL_IF = (
     "${{ !cancelled() && contains(needs.*.result, 'failure') "
     "&& github.event_name != 'pull_request' }}"
 )
+# The canonical guard that also announces a job that timed out. If a job
+# reaches its timeout-minutes, GitHub ends the job with the result
+# `cancelled`, and the run itself is not cancelled. Consequently, the guard
+# above stays silent for a timed-out job, and this guard announces it. A run
+# that a person cancels still announces nothing, because `!cancelled()` is
+# false.
+TIMEOUT_IF = (
+    "${{ !cancelled() && (contains(needs.*.result, 'failure') "
+    "|| contains(needs.*.result, 'cancelled')) "
+    "&& github.event_name != 'pull_request' }}"
+)
+ACCEPTED_IFS = (CANONICAL_IF, TIMEOUT_IF)
 
 _WS = re.compile(r"\s+")
 
@@ -297,9 +309,9 @@ def check(filename, source):
         violations.append(
             f"{filename}: notify-failure `needs:` is missing {missing}")
 
-    if _norm(notify.get("if")) != _norm(CANONICAL_IF):
+    if _norm(notify.get("if")) not in {_norm(g) for g in ACCEPTED_IFS}:
         violations.append(
-            f"{filename}: notify-failure `if:` is not the canonical guard")
+            f"{filename}: notify-failure `if:` is not a canonical guard")
 
     perms = notify.get("permissions") or {}
     if not isinstance(perms, dict) or perms.get("actions") != "read":
