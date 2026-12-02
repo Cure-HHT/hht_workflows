@@ -87,8 +87,41 @@ def test_needs_must_name_every_other_job():
     assert any("needs" in v and "extra" in v for v in lint.check("x.yml", src))
 
 
+TIMEOUT_IF = (
+    "${{ !cancelled() && (contains(needs.*.result, 'failure') "
+    "|| contains(needs.*.result, 'cancelled')) "
+    "&& github.event_name != 'pull_request' }}"
+)
+
+
 def test_wrong_if_guard_is_rejected():
     src = GOOD.replace(CANONICAL_IF, "${{ failure() }}")
+    assert any("canonical" in v for v in lint.check("x.yml", src))
+
+
+def test_guard_that_counts_a_timed_out_job_passes():
+    src = GOOD.replace(CANONICAL_IF, TIMEOUT_IF)
+    assert lint.check("x.yml", src) == []
+
+
+@pytest.mark.parametrize("guard", [
+    # Announces a pull_request failure.
+    "${{ !cancelled() && (contains(needs.*.result, 'failure') "
+    "|| contains(needs.*.result, 'cancelled')) }}",
+    # Announces a run that a person cancelled.
+    "${{ always() && (contains(needs.*.result, 'failure') "
+    "|| contains(needs.*.result, 'cancelled')) "
+    "&& github.event_name != 'pull_request' }}",
+    # Announces only a timed-out job, and no failure.
+    "${{ !cancelled() && contains(needs.*.result, 'cancelled') "
+    "&& github.event_name != 'pull_request' }}",
+    # Announces a skipped job.
+    "${{ !cancelled() && (contains(needs.*.result, 'failure') "
+    "|| contains(needs.*.result, 'skipped')) "
+    "&& github.event_name != 'pull_request' }}",
+])
+def test_any_other_guard_is_rejected(guard):
+    src = GOOD.replace(CANONICAL_IF, guard)
     assert any("canonical" in v for v in lint.check("x.yml", src))
 
 
