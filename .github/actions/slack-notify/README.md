@@ -201,8 +201,8 @@ wants persistent channel-level state.
 When `dm-user-email` is non-empty, the action — after the normal channel
 routing/posting — resolves the Slack user via `users.lookupByEmail` and
 sends the same `text`/`blocks` as a direct message (`chat.postMessage`
-to the user ID). Use this when a specific person should be paged in
-addition to the routed channels (e.g. the on-call owner of a pager
+to the user ID). Use this when a specific person should be notified in
+addition to the routed channels (e.g. the owner of an alert
 workflow).
 
 **Failures are soft.** A lookup failure (no workspace user with that
