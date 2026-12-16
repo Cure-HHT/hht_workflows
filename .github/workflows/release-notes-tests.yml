@@ -26,6 +26,7 @@ on:
       - '.github/actions/gcp-wif-auth/**'
       - '.github/actions/build-urs/**'
       - '.github/actions/cosign-verify/**'
+      - '.github/actions/docker-hub-mirror/**'
       # cloud-run-resolve-serving-digest was added with a test suite but never
       # added here, so a post-merge change to the action ran no tests on main.
       - '.github/actions/cloud-run-resolve-serving-digest/**'
@@ -165,6 +166,10 @@ jobs:
         run: |
           set -euo pipefail
           pytest .github/actions/assert-doppler-identity-refused/tests/ -v
+      - name: Run docker-hub-mirror tests
+        run: |
+          set -euo pipefail
+          pytest .github/actions/docker-hub-mirror/tests/ -v
       - name: Run cloud-run-resolve-serving-digest logic tests
         run: |
           set -euo pipefail
@@ -225,6 +230,11 @@ jobs:
         run: |
           set -euo pipefail
           pytest tests/test_reset_db.py tests/test_archive_workflows.py -v
+      # Every job that builds an image configures the Docker Hub mirror first.
+      - name: Run Docker Hub mirror wiring tests
+        run: |
+          set -euo pipefail
+          pytest tests/test_docker_hub_mirror_wiring.py -v
       # The refusal program the pipeline image carries. Its load-bearing case is
       # that an ABSENT verdict refuses: a missing result means the step never
       # ran, and reading that as a pass is how a gate reports success for work

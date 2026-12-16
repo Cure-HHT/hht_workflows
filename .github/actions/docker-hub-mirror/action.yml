@@ -1,0 +1,54 @@
+---
+# Pull this job's Docker Hub images through mirror.gcr.io first, with Docker
+# Hub as the fail-over. Call it before any step that pulls a Docker Hub image,
+# and before setup-buildx-action, which starts its builder from the image this
+# action resolves. See mirror.sh for what is configured and why.
+
+name: Docker Hub through the mirror
+description: >
+  Configure the Docker daemon and a BuildKit config to pull Docker Hub images
+  from mirror.gcr.io first and from Docker Hub when the mirror fails, and pull
+  named images (the Buildx builder image included) the same way, logging which
+  source served each.
+
+inputs:
+  builder-image:
+    description: >
+      Docker Hub reference of the Buildx builder image to pull, e.g.
+      moby/buildkit:buildx-stable-1. Empty (the default) pulls none; set it
+      when the job runs setup-buildx-action and pass the builder-image output
+      to its driver-opts.
+    required: false
+    default: ''
+  images:
+    description: >
+      Newline-separated Docker Hub references to pull now, mirror first:
+      the base images the job's Dockerfiles are built FROM. Keep digest pins
+      as the Dockerfiles have them.
+    required: false
+    default: ''
+
+outputs:
+  builder-image:
+    description: >
+      The builder image reference that was pulled (the mirror's or Docker
+      Hub's), for setup-buildx-action's `driver-opts: image=...`. Empty when
+      builder-image was not set.
+    value: ${{ steps.mirror.outputs.builder-image }}
+  buildkitd-config:
+    description: >
+      Path of a BuildKit config naming the mirror for docker.io, for
+      setup-buildx-action's `buildkitd-config` input.
+    value: ${{ steps.mirror.outputs.buildkitd-config }}
+
+runs:
+  using: composite
+  steps:
+    - name: Route Docker Hub pulls through the mirror
+      id: mirror
+      shell: bash
+      env:
+        BUILDER_IMAGE: ${{ inputs.builder-image }}
+        IMAGES: ${{ inputs.images }}
+        ACTION_PATH: ${{ github.action_path }}
+      run: bash "${ACTION_PATH}/mirror.sh"
