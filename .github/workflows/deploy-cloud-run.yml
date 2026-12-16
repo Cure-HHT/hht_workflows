@@ -402,25 +402,27 @@ jobs:
 
     steps:
       # Implements: HHT-OPS-cicd-app-operations/R
-      #   A developer-workstation authoring identity (curehht-agent-*, or the
-      #   earlier cure-hht-agent) holds Actions: write so it can re-run failed
-      #   CI jobs; that permission also dispatches the caller. It neither
-      #   starts nor re-runs a production deploy. First, and in this job
-      #   itself, because "Re-run jobs" runs this job alone, without asking the
-      #   environment's reviewers again, and github.triggering_actor is then
-      #   the re-runner. Non-production targets stay open to an agent.
-      - name: Refuse an agent identity as starter or re-runner of a production deploy
+      #   An agent identity (curehht-agent-*, or the earlier cure-hht-agent)
+      #   holds Actions: write, which also dispatches the caller. It may start
+      #   and re-run a deploy to a development or QA environment. Any other
+      #   target needs a person's approval of the attempt, and this workflow
+      #   cannot prove one held this job, so an agent neither starts nor
+      #   re-runs it. First, and in this job itself, because "Re-run jobs"
+      #   runs this job alone on the earlier attempt's approval, and
+      #   github.triggering_actor is then the re-runner. An unrecognised
+      #   target name counts as neither development nor QA.
+      - name: Refuse an agent identity as starter or re-runner of a deploy beyond dev and qa
         env:
           ACTOR: ${{ github.actor }}
           TRIGGERING_ACTOR: ${{ github.triggering_actor }}
         run: |
           set -euo pipefail
           shopt -s nocasematch
-          # Bare `prod` or `<anything>-prod`, as reset-db.yml reads production.
-          if ! [[ "$TARGET_ENV" =~ ^(.+-)?prod$ ]]; then echo "not production: nothing to refuse"; exit 0; fi
+          # Bare `dev`/`qa` or `<anything>-dev`/`<anything>-qa`.
+          if [[ "$TARGET_ENV" =~ ^(.+-)?(dev|qa)$ ]]; then echo "development or QA: an agent may deploy it"; exit 0; fi
           for who in "$ACTOR" "$TRIGGERING_ACTOR"; do
             if [[ "$who" =~ ^cure-?hht-agent ]]; then
-              echo "::error::'$who' is an agent identity. An agent may not start or re-run a production deploy; a person dispatches it."
+              echo "::error::'$who' is an agent identity. An agent may not start or re-run a deploy to '$TARGET_ENV', which is neither development nor QA; a person dispatches it."
               exit 1
             fi
           done
