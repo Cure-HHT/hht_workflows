@@ -250,6 +250,37 @@ jobs:
           fi
           echo "VPC_CONNECTOR=$CONNECTOR" >> "$GITHUB_ENV"
 
+      # The job image's Docker Hub base comes from mirror.gcr.io first and from
+      # Docker Hub only when the mirror fails: the daemon tries its registry
+      # mirror before Hub on every pull. The same configuration as the
+      # docker-hub-mirror action's daemon half, written out here because a
+      # reusable workflow can reach this library's actions only by a released
+      # pin.
+      - name: Pull Docker Hub images through the mirror
+        run: |
+          set -euo pipefail
+          daemon_json=/etc/docker/daemon.json
+          current='{}'
+          if sudo test -s "$daemon_json"; then current="$(sudo cat "$daemon_json")"; fi
+          jq '.["registry-mirrors"] = ["https://mirror.gcr.io"] + ((.["registry-mirrors"] // []) - ["https://mirror.gcr.io"])' <<<"$current" \
+            | sudo tee "$daemon_json" >/dev/null
+          sudo systemctl restart docker
+          up=false
+          for _ in $(seq 1 30); do
+            if docker info >/dev/null 2>&1; then up=true; break; fi
+            sleep 1
+          done
+          if [ "$up" != true ]; then
+            echo "::error::the Docker daemon did not come back within 30 s of the mirror being configured"
+            exit 1
+          fi
+          mirrors="$(docker info --format '{{json .RegistryConfig.Mirrors}}')"
+          echo "Docker daemon registry mirrors: $mirrors"
+          if [[ "$mirrors" != *mirror.gcr.io* ]]; then
+            echo "::error::the Docker daemon does not list mirror.gcr.io as a registry mirror"
+            exit 1
+          fi
+
       - name: Build and push the reset job image
         env:
           REGISTRY_HOST: ${{ needs.resolve.outputs.registry_host }}

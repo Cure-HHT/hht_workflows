@@ -145,10 +145,13 @@ def _decide(repo: pathlib.Path, event: str = "pull_request") -> dict[str, str]:
         (".github/actions/build-oq/action.yml", {"oq"}),
         ("scripts/oq-compile/compile-oq.py", {"oq"}),
         (".github/actions/sponsor-base-preflight/preflight.py", {"preflight"}),
+        # Both jobs pull their Docker Hub bases through this action.
+        (".github/actions/docker-hub-mirror/mirror.sh", {"cosign", "preflight"}),
         ("README.md", set()),
         (".github/actions/gcp-wif-auth/action.yml", set()),
         # Prefix lookalikes must not match.
         (".github/actions/cosign-verify-extra/action.yml", set()),
+        (".github/actions/docker-hub-mirror-extra/action.yml", set()),
         ("docs/scripts/urs-compile/notes.md", set()),
     ],
 )
