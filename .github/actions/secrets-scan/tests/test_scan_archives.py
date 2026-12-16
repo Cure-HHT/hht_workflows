@@ -180,3 +180,24 @@ def test_clean_archive_and_no_archive_pass(tmp_path):
     assert _scan(repo) == 0
     _commit(repo, {"infra/tfplan": _plan_zip(None)})
     assert _scan(repo) == 0
+
+
+# Verifies: HHT-OPS-no-secrets-in-tf-state/F
+#   With history "head", only the checked-out commit's history is read, so a
+#   secret on another branch fails that branch's run and not this one. With
+#   history "all", every branch is read.
+@needs_gitleaks
+def test_history_head_reads_only_the_checked_out_history(tmp_path):
+    repo = _repo(tmp_path)
+    _commit(repo, {"README.md": b"text only\n"})
+    base = subprocess.run(["git", "-C", str(repo), "branch", "--show-current"],
+                          capture_output=True, text=True, check=True).stdout.strip()
+    subprocess.run(["git", "-C", str(repo), "switch", "-q", "-c", "wip"], check=True)
+    _commit(repo, {"infra/tfplan": _plan_zip(_webhook())})
+    subprocess.run(["git", "-C", str(repo), "switch", "-q", base], check=True)
+    run = lambda history: scan_archives.main(
+        ["--repo", str(repo), "--gitleaks", GITLEAKS or "gitleaks", "--history", history])
+    assert run("head") == 0
+    assert run("all") == 1
+    subprocess.run(["git", "-C", str(repo), "switch", "-q", "wip"], check=True)
+    assert run("head") == 1

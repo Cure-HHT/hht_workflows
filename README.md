@@ -138,7 +138,17 @@ jobs:
         with:
           fetch-depth: 0  # gitleaks needs full history
       - uses: Cure-HHT/hht_workflows/.github/actions/secrets-scan@<commit-sha>  # SHA-pin; see "Pinning & versioning"
+        # with:
+        #   history: head  # scan only the checked-out commit's history (default: all)
 ```
+
+The action runs two scans. The first is gitleaks over the git history. The
+second finds every archive in that history by its bytes, not its name, and
+scans the archive's members. gitleaks alone opens an archive only by file
+extension, so it skips a Terraform plan saved as `tfplan` or `*.tfplan`. A
+finding inside an archive has a fingerprint of the form
+`<blob-sha>.<ext>!<member>:<rule>:<line>`; one line of that form in the
+repository's `.gitleaksignore` excuses it.
 
 ### `validation-summary-gate.yml`
 

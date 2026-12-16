@@ -7,7 +7,7 @@ as binary. A Terraform plan is one such file: it is a zip archive, saved as
 `tfplan` or `*.tfplan`, and it holds copies of the root's state.
 
 This script selects archives by content. It reads every blob reachable from
-any ref, keeps each blob whose leading bytes match an archive format, writes
+any ref (or, with `--history head`, from the checked-out commit), keeps each blob whose leading bytes match an archive format, writes
 it to a scratch directory as `<blob-sha><extension>`, and runs `gitleaks dir`
 over that directory with archive traversal on.
 
@@ -93,10 +93,10 @@ def _git(repo: Path, *args: str, stdin: bytes | None = None) -> bytes:
     ).stdout
 
 
-def reachable_blobs(repo: Path) -> dict[str, list[str]]:
-    """Map each object reachable from any ref to the paths it appears at."""
+def reachable_blobs(repo: Path, revs: list[str]) -> dict[str, list[str]]:
+    """Map each object reachable from `revs` to the path it first appears at."""
     paths: dict[str, list[str]] = defaultdict(list)
-    for line in _git(repo, "rev-list", "--objects", "--all").decode().splitlines():
+    for line in _git(repo, "rev-list", "--objects", *revs, "--").decode().splitlines():
         sha, _, path = line.partition(" ")
         if path and path not in paths[sha]:
             paths[sha].append(path)
@@ -152,11 +152,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--ignore", default=".gitleaksignore",
                         help="gitleaks ignore file, relative to --repo; used when it exists")
     parser.add_argument("--max-archive-depth", type=int, default=4)
+    parser.add_argument("--history", choices=("all", "head"), default="all",
+                        help="all: every ref; head: only the checked-out commit's history")
     args = parser.parse_args(argv)
 
     repo = Path(args.repo).resolve()
     try:
-        paths = reachable_blobs(repo)
+        paths = reachable_blobs(repo, ["--all"] if args.history == "all" else ["HEAD"])
     except subprocess.CalledProcessError as err:
         print(f"::error::could not list the repository's objects: {err}", file=sys.stderr)
         return 2
