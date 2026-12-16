@@ -545,7 +545,7 @@ def test_ceiling_check_runs_for_the_portal():
     assert step.get("if") == "inputs.service-name == 'portal-service'"
 
 
-AGENT_STEP = "Refuse an agent identity as starter or re-runner of a production deploy"
+AGENT_STEP = "Refuse an agent identity as starter or re-runner of a deploy beyond dev and qa"
 AGENTS = ("curehht-agent-seth[bot]", "cure-hht-agent[bot]", "CureHHT-Agent-alice")
 
 
@@ -564,24 +564,27 @@ def test_agent_refusal_is_the_deploy_jobs_first_step():
 
 
 # Verifies: HHT-OPS-cicd-app-operations/R
-@pytest.mark.parametrize("target", ["prod", "PROD", "example-prod"])
+@pytest.mark.parametrize("target", ["prod", "PROD", "example-prod", "uat", "example-uat",
+                                    "production-like", "devops", "qa-signoff", ""])
 @pytest.mark.parametrize("agent", AGENTS)
-def test_an_agent_neither_starts_nor_re_runs_a_production_deploy(target, agent):
+def test_an_agent_neither_starts_nor_re_runs_a_deploy_beyond_dev_and_qa(target, agent):
     started = _agent_guard(target, agent, agent)
     assert started.returncode != 0 and "agent identity" in started.stdout
     assert _agent_guard(target, "alice", agent).returncode != 0, "a re-run by an agent"
 
 
 # Verifies: HHT-OPS-cicd-app-operations/R
+@pytest.mark.parametrize("target", ["prod", "uat"])
 @pytest.mark.parametrize("actor,triggering", [("alice", "alice"), ("alice", "bob"), ("alice", ""),
                                               ("my-curehht-agent", "hht-agent-fan")])
-def test_a_person_deploys_production(actor, triggering):
-    r = _agent_guard("prod", actor, triggering)
+def test_a_person_deploys_beyond_dev_and_qa(target, actor, triggering):
+    r = _agent_guard(target, actor, triggering)
     assert r.returncode == 0, r.stdout + r.stderr
 
 
 # Verifies: HHT-OPS-cicd-app-operations/R
-@pytest.mark.parametrize("target", ["dev", "qa", "uat", "production-like", "prodlike"])
-def test_an_agent_deploys_a_non_production_environment(target):
-    r = _agent_guard(target, AGENTS[0], AGENTS[0])
-    assert r.returncode == 0, r.stdout + r.stderr
+@pytest.mark.parametrize("target", ["dev", "qa", "QA", "example-dev", "example-qa"])
+def test_an_agent_starts_and_re_runs_a_dev_or_qa_deploy(target):
+    for actor, triggering in ((AGENTS[0], AGENTS[0]), ("alice", AGENTS[1])):
+        r = _agent_guard(target, actor, triggering)
+        assert r.returncode == 0, r.stdout + r.stderr
