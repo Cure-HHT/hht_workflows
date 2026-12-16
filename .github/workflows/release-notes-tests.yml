@@ -18,6 +18,7 @@ on:
       - 'hooks/download-integrity/**'
       - '.github/actions/install-doppler-cli/**'
       - '.github/actions/install-gitleaks/**'
+      - '.github/actions/secrets-scan/**'
       - '.github/actions/release-notes-publish/**'
       - '.github/actions/sponsor-base-preflight/**'
       - '.github/actions/elspais-federate/**'
@@ -138,6 +139,20 @@ jobs:
         run: |
           set -euo pipefail
           pytest bootstrap/tests/ -v
+      # The history tests drive the real scanner, installed through the one
+      # digest-checked path; REQUIRE_GITLEAKS turns a missing binary into a
+      # failure rather than a skip.
+      - name: Install gitleaks for the secrets-scan tests
+        uses: ./.github/actions/install-gitleaks
+        with:
+          version: 8.29.0
+      # Verifies: HHT-OPS-no-secrets-in-tf-state/F
+      - name: Run secrets-scan archive tests
+        env:
+          REQUIRE_GITLEAKS: '1'
+        run: |
+          set -euo pipefail
+          pytest .github/actions/secrets-scan/tests/ -v
       - name: Run cosign-verify logic tests
         run: |
           set -euo pipefail
