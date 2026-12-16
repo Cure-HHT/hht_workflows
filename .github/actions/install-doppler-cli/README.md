@@ -13,12 +13,14 @@ pinned in `install.sh`, so a replaced key file is refused as well.
 
 ## Usage
 
+    - uses: actions/checkout@<sha>
     - uses: Cure-HHT/hht_workflows/.github/actions/install-doppler-cli@<sha>
-      with:
-        version: ${{ env.DOPPLER_CLI_VERSION }}   # X.Y.Z; a leading v is accepted
 
-Then authenticate it with `doppler-cli-oidc-auth`. The version has no default:
-read it from the caller's `versions.env`.
+Then authenticate it with `doppler-cli-oidc-auth`. The version is
+`DOPPLER_CLI_VERSION` (X.Y.Z; a leading v is accepted) in the calling
+repository's `.github/versions.env`, read at `$GITHUB_WORKSPACE`, so the caller
+checks its repository out at the workspace root first. There is no default: a
+missing file or key fails the step.
 
 Signature verification covers any Doppler release, so a version bump needs no
 change here. The release key expires on 2029-10-29; when Doppler rotates it,

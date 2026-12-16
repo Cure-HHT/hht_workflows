@@ -31,14 +31,6 @@ on:
 permissions:
   contents: read
 
-env:
-  # One declaration. It was written at each of the two steps that install
-  # gitleaks, which is the shape a later bump updates once and misses once.
-  # `.pre-commit-config.yaml` carries the same version as a `rev:` and is the
-  # third copy -- pre-commit resolves its own tools and cannot read this, so
-  # collapsing that one needs the wider cleanup rather than a line here.
-  GITLEAKS_VERSION: 8.29.0
-
 # A pull request's verdict only has to describe its tip, so a newer push
 # cancels the older run. A push to main must never be cancelled: it publishes
 # `commit-<sha>`, and a commit whose run was dropped has no image. Each main or
@@ -145,9 +137,8 @@ jobs:
           PY
 
       - name: Install gitleaks
+        # GITLEAKS_VERSION in .github/versions.env.
         uses: ./.github/actions/install-gitleaks
-        with:
-          version: ${{ env.GITLEAKS_VERSION }}
 
       - name: The layer scan can actually fail
         run: |
@@ -202,9 +193,8 @@ jobs:
                 -t pipeline:local -
 
       - name: Install gitleaks
+        # GITLEAKS_VERSION in .github/versions.env.
         uses: ./.github/actions/install-gitleaks
-        with:
-          version: ${{ env.GITLEAKS_VERSION }}
 
       - name: Scan every layer before publishing
         run: |

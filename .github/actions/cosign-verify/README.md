@@ -4,6 +4,7 @@ Verifies keyless cosign signatures on fully-pinned container image digests.
 
 ## Usage
 
+    - uses: actions/checkout@<sha>
     - uses: Cure-HHT/hht_workflows/.github/actions/cosign-verify@<sha>
       with:
         images: |
@@ -13,9 +14,9 @@ Verifies keyless cosign signatures on fully-pinned container image digests.
 
 ## What it does
 
-Wraps `sigstore/cosign-installer` (SHA-pinned internally; version override via
-`cosign-version` input) and performs keyless signature verification using the
-Cure-HHT standard certificate-identity-regexp and OIDC issuer. Implements a
+Wraps `sigstore/cosign-installer` (SHA-pinned internally) and performs keyless
+signature verification using the Cure-HHT standard
+certificate-identity-regexp and OIDC issuer. Implements a
 retry/backoff loop (the Sigstore verify side can flake) and an optional
 soft-fail mode that mirrors the SBOM-attestation pattern.
 
@@ -50,7 +51,14 @@ explicitly discouraged — they can change without your knowledge.
 | `oidc-issuer` | cosign `--certificate-oidc-issuer` value. | `https://token.actions.githubusercontent.com` | No |
 | `retries` | Max verification attempts per image. | `5` | No |
 | `soft-fail` | `'true'`: log warning and exit 0 on failure. `'false'`: exit 1 and fail the job. | `'true'` | No |
-| `cosign-version` | Cosign **binary** release to install (e.g. `'v2.5.3'`). The installer itself is SHA-pinned to `sigstore/cosign-installer@v3.9.2` independently. When empty, uses `v2.5.3` — the cosign release bundled with that pinned installer. Override only to test a different cosign version; the default is what consumers should use in production. | `''` | No |
+
+## Cosign version
+
+The cosign **binary** release is `COSIGN_VERSION` in the calling repository's
+`.github/versions.env` (for example `v2.5.3`, the release bundled with the
+pinned `sigstore/cosign-installer@v3.9.2`), read at `$GITHUB_WORKSPACE`. The
+caller checks its repository out at the workspace root before this action; a
+missing file or key fails the step. The installer itself stays SHA-pinned here.
 
 ## Why this exists
 
