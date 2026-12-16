@@ -11,8 +11,10 @@
 #
 #   1. The Docker daemon. `registry-mirrors` makes every daemon pull of a Hub
 #      image (docker pull, docker run, docker build with the default builder,
-#      compose, service containers started after this step) try the mirror
-#      and fall back to Hub when the mirror fails.
+#      compose) try the mirror and fall back to Hub when the mirror fails.
+#      A job's `services:` and `container:` images are pulled before its
+#      first step, so no step can route them; name them by their mirror
+#      reference instead.
 #   2. A BuildKit config. A docker-container Buildx builder runs its own
 #      BuildKit, which ignores the daemon's mirrors; the config written here,
 #      passed to setup-buildx-action, gives it the same mirror with the same

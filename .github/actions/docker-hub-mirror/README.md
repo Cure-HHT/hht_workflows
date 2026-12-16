@@ -14,9 +14,8 @@ source.
 **Every pull path gets the same order.** The action configures three things:
 
 1. The Docker daemon's `registry-mirrors`, which covers `docker pull`,
-   `docker run`, `docker build` with the default builder, compose, and service
-   containers started after this step. The daemon tries the mirror and falls
-   back to Hub on its own.
+   `docker run`, `docker build` with the default builder, and compose. The
+   daemon tries the mirror and falls back to Hub on its own.
 2. A BuildKit config naming the mirror for `docker.io`, for a
    `docker-container` Buildx builder, whose BuildKit ignores the daemon's
    mirrors.
@@ -64,3 +63,8 @@ Call it before the first step that pulls a Docker Hub image and before
 
 A job that builds with the default builder and runs no `setup-buildx-action`
 needs neither output.
+
+A job's `services:` and `container:` images are pulled before its first step,
+so this action cannot reach them. Name those by their mirror reference
+(`mirror.gcr.io/library/postgres:18`, say) where the image is a Docker Hub
+one.
