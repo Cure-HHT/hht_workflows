@@ -489,7 +489,7 @@ jobs:
         uses: ./.github/actions/build-urs
         with:
           # Tracks the estate-wide elspais pin (consumers' .github/versions.env).
-          elspais-version: "0.123.0"
+          elspais-version: "0.130.5"
           primary-root: scripts/urs-compile/test_compile_urs/fixtures/readiness/primary
           associate-roots: scripts/urs-compile/test_compile_urs/fixtures/readiness/associate
           manifest: spec/URS-manifest/urs.yaml
@@ -551,7 +551,7 @@ jobs:
         with:
           source-date-epoch: '1788998400'
           # Tracks the estate-wide elspais pin (consumers' .github/versions.env).
-          elspais-version: "0.123.0"
+          elspais-version: "0.130.5"
           primary-root: scripts/oq-compile/test_oq_compile/fixtures/readiness/primary
           manifest: spec/OQ-manifest/oq.yaml
       - name: Assert deliverables exist and carry fixture content
