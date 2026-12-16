@@ -1,7 +1,7 @@
 # `previous-run-conclusion` composite action
 
 Determines the conclusion of the **previous completed run** of the
-current workflow on the current branch. Built for pager workflows that
+current workflow on the current branch. Built for alert workflows that
 want to post a green "recovered" message after a red run — without a
 state store, with one API call, using the ambient token (Linear ticket
 CUR-1700).
@@ -18,7 +18,7 @@ then pick the most recent completed run whose id is not the current
 | Name           | Required | Default                          | Purpose                                                                                     |
 |----------------|----------|----------------------------------|---------------------------------------------------------------------------------------------|
 | `github-token` | yes      | —                                | Token for the runs-list call. The ambient `${{ github.token }}` (`actions: read`) suffices. |
-| `workflow`     | no       | current workflow file name       | Workflow file to query (e.g. `pager.yml`). Derived from `GITHUB_WORKFLOW_REF` when omitted. |
+| `workflow`     | no       | current workflow file name       | Workflow file to query (e.g. `alert.yml`). Derived from `GITHUB_WORKFLOW_REF` when omitted. |
 | `branch`       | no       | current branch                   | Branch to query (`GITHUB_HEAD_REF` on pull_request events, else `GITHUB_REF_NAME`).         |
 
 ## Outputs
@@ -48,7 +48,7 @@ steps:
     if: steps.prev.outputs.conclusion == 'failure'
     uses: Cure-HHT/hht_workflows/.github/actions/slack-notify@<commit-sha>
     with:
-      event: pager-recovered
+      event: alert-recovered
       text: ":white_check_mark: *Recovered* — previous run failed, this one is green."
       slack-token: ${{ secrets.SLACK_APP_OATH_TOKEN }}
 ```
@@ -58,7 +58,7 @@ steps:
 - The action always queries the **current repository**
   (`GITHUB_REPOSITORY`); cross-repo queries are not supported.
 - An API failure is **soft** (`conclusion: unknown` + `::warning::`) —
-  a flaky lookup must not fail the pager workflow that consumes it.
+  a flaky lookup must not fail the alert workflow that consumes it.
 - Re-runs: the current run is excluded by id, so a re-run of the same
   run sees the run before it, not itself.
 

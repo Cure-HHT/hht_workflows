@@ -1,7 +1,7 @@
 name: Previous run conclusion (same workflow, same branch)
 description: >
   Determines the conclusion of the previous completed run of the current
-  workflow on the current branch, so pager workflows can post a green
+  workflow on the current branch, so alert workflows can post a green
   "recovered" message after a red run without maintaining any state store
   (Linear ticket CUR-1700). One GitHub API call with the ambient token:
   list the workflow's completed runs for the branch, pick the most recent
@@ -22,7 +22,7 @@ inputs:
     required: true
   workflow:
     description: >
-      Workflow file name to query (e.g. `pager.yml`). Defaults to the
+      Workflow file name to query (e.g. `alert.yml`). Defaults to the
       current workflow's file name, derived from GITHUB_WORKFLOW_REF.
     required: false
     default: ""
@@ -42,14 +42,14 @@ outputs:
       `skipped`, `timed_out`); `none` when no previous completed run
       exists; `unknown` when the API call failed (a ::warning:: is
       emitted and the action stays green — a flaky lookup must not fail
-      the pager itself).
+      the alert workflow itself).
     value: ${{ steps.lookup.outputs.conclusion }}
 
 runs:
   using: composite
   steps:
     # Implements: HHT-OPS-composite-action-library/A+F
-    #   Recurring cross-repo CI primitive (pager "recovered" detection)
+    #   Recurring cross-repo CI primitive (alert "recovered" detection)
     #   implemented once here, not inlined per consumer; contract declared
     #   via inputs/outputs above.
     - name: Look up previous completed run's conclusion
@@ -64,7 +64,7 @@ runs:
 
         # Default workflow: the current workflow's file name.
         # GITHUB_WORKFLOW_REF looks like
-        #   owner/repo/.github/workflows/pager.yml@refs/heads/main
+        #   owner/repo/.github/workflows/alert.yml@refs/heads/main
         workflow="$WORKFLOW_INPUT"
         if [ -z "$workflow" ]; then
           workflow="${GITHUB_WORKFLOW_REF##*/.github/workflows/}"
@@ -90,7 +90,7 @@ runs:
         # newest first. per_page=5 gives headroom to skip the current
         # run (which is 'completed' from its own final job's viewpoint
         # in re-run scenarios) plus concurrent siblings. An API failure
-        # is soft: the pager consuming this must not go red because the
+        # is soft: the alert workflow consuming this must not go red because the
         # recovered-detection lookup was flaky — it reports `unknown`
         # and the caller treats that as "don't post a recovered message".
         rc=0

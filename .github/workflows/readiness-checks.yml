@@ -314,6 +314,14 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
 
+      # The fixture's base comes from mirror.gcr.io first and from Docker Hub
+      # only when the mirror fails.
+      - name: Pull Docker Hub images through the mirror
+        uses: ./.github/actions/docker-hub-mirror
+        with:
+          images: |
+            alpine:3.20
+
       - name: Log in to GHCR
         uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f  # v4.6.0
         with:
@@ -489,7 +497,7 @@ jobs:
         uses: ./.github/actions/build-urs
         with:
           # Tracks the estate-wide elspais pin (consumers' .github/versions.env).
-          elspais-version: "0.123.0"
+          elspais-version: "0.130.5"
           primary-root: scripts/urs-compile/test_compile_urs/fixtures/readiness/primary
           associate-roots: scripts/urs-compile/test_compile_urs/fixtures/readiness/associate
           manifest: spec/URS-manifest/urs.yaml
@@ -551,7 +559,7 @@ jobs:
         with:
           source-date-epoch: '1788998400'
           # Tracks the estate-wide elspais pin (consumers' .github/versions.env).
-          elspais-version: "0.123.0"
+          elspais-version: "0.130.5"
           primary-root: scripts/oq-compile/test_oq_compile/fixtures/readiness/primary
           manifest: spec/OQ-manifest/oq.yaml
       - name: Assert deliverables exist and carry fixture content
@@ -706,6 +714,14 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+
+      # The stand-in bases are built FROM busybox, which comes from
+      # mirror.gcr.io first and from Docker Hub only when the mirror fails.
+      - name: Pull Docker Hub images through the mirror
+        uses: ./.github/actions/docker-hub-mirror
+        with:
+          images: |
+            busybox:1.36
 
       - name: Seed a stand-in base image and a sponsor config
         id: seed
@@ -1197,13 +1213,13 @@ jobs:
             echo "${key}=${value}" >> "$GITHUB_OUTPUT"
             echo "${key}: ${value}"
           }
-          decide cosign    '^\.github/(actions|fixtures)/cosign-verify/'
+          decide cosign    '^\.github/((actions|fixtures)/cosign-verify|actions/docker-hub-mirror)/'
           # Both compiles run scripts/reproducible/normalise.py on what they write.
           decide urs       '^(\.github/actions/build-urs|scripts/urs-compile|scripts/reproducible)/'
           # oq_compile imports urs_compile (scripts/oq-compile/oq_compile/urs_sections.py),
           # so urs-compile is an input of build-oq as well.
           decide oq        '^(\.github/actions/build-oq|scripts/(oq|urs)-compile|scripts/reproducible)/'
-          decide preflight '^\.github/actions/sponsor-base-preflight/'
+          decide preflight '^\.github/actions/(sponsor-base-preflight|docker-hub-mirror)/'
 
   # Implements: HHT-OPS-failure-notification-routing/A
   #   The standard job, verbatim — notify-failure-lint checks it literally.

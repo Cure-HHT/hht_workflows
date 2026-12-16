@@ -90,6 +90,15 @@ jobs:
           # .git/config is a credential that can reach a build context.
           persist-credentials: false
 
+      # Docker Hub images come from mirror.gcr.io first and from Hub only when
+      # the mirror fails. The images named are the fixtures' FROM lines.
+      - name: Pull Docker Hub images through the mirror
+        uses: ./.github/actions/docker-hub-mirror
+        with:
+          images: |
+            python:3.11-slim@sha256:9534e5a8e315485d4061ed659af0fd78a284c015f9b73661b41d6bab25604534
+            alpine:3.20
+
       - name: Evidence survives a failing step
         run: |
           set -euo pipefail
@@ -164,6 +173,14 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
+
+      # Dockerfile.pipeline's base comes from mirror.gcr.io first and from
+      # Docker Hub only when the mirror fails.
+      - name: Pull Docker Hub images through the mirror
+        uses: ./.github/actions/docker-hub-mirror
+        with:
+          images: |
+            python:3.11-slim@sha256:9534e5a8e315485d4061ed659af0fd78a284c015f9b73661b41d6bab25604534
 
       - name: Log in to the registry
         env:
