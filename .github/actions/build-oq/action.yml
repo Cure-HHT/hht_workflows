@@ -45,7 +45,7 @@ inputs:
   python-version:
     description: Python version used to run the generator.
     required: false
-    default: '3.11'
+    default: '3.14'
   source-date-epoch:
     description: |
       SOURCE_DATE_EPOCH for the compile: fixes the build date and every
