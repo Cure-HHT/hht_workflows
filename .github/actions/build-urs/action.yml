@@ -7,14 +7,16 @@
 # Example caller (in the consumer repo):
 #
 #   - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-#     with: { path: primary }
 #   - uses: Cure-HHT/hht_workflows/.github/actions/build-urs@<commit>
 #     with:
-#       primary-root: primary
 #       associate-commits: |
 #         cure-hht/hht_diary@<40-hex commit>
 #       registry-token: ${{ secrets.GITHUB_TOKEN }}
-#       elspais-version: ${{ env.ELSPAIS_VERSION }}  # from .github/versions.env
+#
+# The tool versions come from the caller's own .github/versions.env, read at
+# $GITHUB_WORKSPACE: ELSPAIS_VERSION, PYTHON_VERSION, PANDOC_VERSION and
+# PANDOC_SHA256. The build fails when the file or any of those keys is
+# missing, so the caller checks its repository out at the workspace root.
 #
 # Each associate is obtained from the artifact it published for that commit, so
 # the deliverable and the build it describes name one revision. The action is
@@ -26,6 +28,9 @@ description: |
   Produce URS PDF + DOCX deliverables from a consumer repo holding
   spec/URS-manifest/ (cover, sponsor-info.yaml, frontmatter) and a
   sibling associate repo providing cross-referenced spec content.
+  Reads ELSPAIS_VERSION, PYTHON_VERSION, PANDOC_VERSION and PANDOC_SHA256
+  from the calling repository's $GITHUB_WORKSPACE/.github/versions.env and
+  fails when the file or any of those keys is missing.
 
 inputs:
   primary-root:
@@ -41,34 +46,6 @@ inputs:
       resource paths.
     required: false
     default: ""
-  python-version:
-    description: Python version to set up for the build.
-    required: false
-    default: "3.14"
-  elspais-version:
-    description: |
-      Exact elspais release to install from PyPI (e.g. "0.117.81"), so URS
-      builds are reproducible and traceable to a known tool version. Pass the
-      value from the caller repo's .github/versions.env (ELSPAIS_VERSION).
-    required: true
-  pandoc-version:
-    description: |
-      Exact pandoc release to install (e.g. "3.1.3"). The docx reference is
-      seeded from pandoc's default data file, so the pandoc version decides
-      the style names the deliverable carries; pinning it keeps a CI build
-      byte-comparable with a local one.
-    required: false
-    default: "3.1.3"
-  pandoc-sha256:
-    description: |
-      SHA-256 of pandoc-<pandoc-version>-1-amd64.deb. The package is checked
-      against it before dpkg installs it as root, and a mismatch fails the
-      step. pandoc publishes no checksum or signature for its releases, so
-      this digest was taken from the downloaded package when the version was
-      pinned and is the record later downloads must match. Change it together
-      with pandoc-version; a version override without its digest fails.
-    required: false
-    default: "caa7e0410f9e2cb1da2eb8db13cc97b5548fe455985e2c944e3929d22f99bcdc"
   manifest:
     description: |
       Path (relative to primary-root) of the URS manifest to compile.
@@ -127,10 +104,20 @@ inputs:
 runs:
   using: composite
   steps:
+    # The versions are the caller's: its .github/versions.env is what its
+    # other jobs install, so the deliverable is built by the same tools.
+    # Implements: HHT-OPS-composite-action-library/A+F
+    - name: Read tool versions from the caller's versions.env
+      id: versions
+      shell: bash
+      run: |
+        "${{ github.action_path }}/../../../scripts/versions-env/read-versions-env.sh" \
+          ELSPAIS_VERSION PYTHON_VERSION PANDOC_VERSION PANDOC_SHA256
+
     - name: Set up Python
       uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
       with:
-        python-version: ${{ inputs.python-version }}
+        python-version: ${{ steps.versions.outputs.PYTHON_VERSION }}
 
     - name: Install Python build dependencies
       shell: bash
@@ -141,8 +128,8 @@ runs:
     - name: Install pandoc + LaTeX engine
       shell: bash
       env:
-        PANDOC_VERSION: ${{ inputs.pandoc-version }}
-        PANDOC_SHA256: ${{ inputs.pandoc-sha256 }}
+        PANDOC_VERSION: ${{ steps.versions.outputs.PANDOC_VERSION }}
+        PANDOC_SHA256: ${{ steps.versions.outputs.PANDOC_SHA256 }}
       run: |
         set -euo pipefail
         sudo apt-get update
@@ -160,7 +147,7 @@ runs:
         curl -fsSL -o "$deb" \
           "https://github.com/jgm/pandoc/releases/download/${PANDOC_VERSION}/pandoc-${PANDOC_VERSION}-1-amd64.deb"
         if ! echo "${PANDOC_SHA256}  ${deb}" | sha256sum -c -; then
-          echo "::error::pandoc-${PANDOC_VERSION}-1-amd64.deb does not match pandoc-sha256; refusing to install it" >&2
+          echo "::error::pandoc-${PANDOC_VERSION}-1-amd64.deb does not match PANDOC_SHA256 in .github/versions.env; refusing to install it" >&2
           exit 1
         fi
         sudo dpkg -i "$deb"
@@ -174,12 +161,8 @@ runs:
     - name: Install elspais
       shell: bash
       env:
-        ELSPAIS_VERSION: ${{ inputs.elspais-version }}
+        ELSPAIS_VERSION: ${{ steps.versions.outputs.ELSPAIS_VERSION }}
       run: |
-        if [ -z "${ELSPAIS_VERSION}" ]; then
-          echo "::error::elspais-version input is required (pass ELSPAIS_VERSION from the caller's .github/versions.env) so URS builds are traceable to a pinned release." >&2
-          exit 1
-        fi
         pip install "elspais==${ELSPAIS_VERSION}"
 
     # A deliverable enumerates obligations; the build it describes is pinned.

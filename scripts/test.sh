@@ -42,6 +42,7 @@ tests/test_readiness_path_gate.py
 tests/test_deploy_cloud_run.py
 tests/test_reset_db.py
 tests/test_archive_workflows.py
+tests/test_versions_env.py
 bootstrap/tests
 scripts/oq-compile/test_oq_compile'
 

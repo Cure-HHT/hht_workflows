@@ -7,16 +7,14 @@
 #
 # CANONICAL HOME: cure-hht/hht_workflows (this file). Consumers SHA-pin:
 #   - uses: Cure-HHT/hht_workflows/.github/actions/install-doppler-cli@<sha>
-#     with:
-#       version: ${{ env.DOPPLER_CLI_VERSION }}
+#
+# The version is the caller's DOPPLER_CLI_VERSION, read from its
+# $GITHUB_WORKSPACE/.github/versions.env; a missing file or key fails the step.
 #
 # This installs the CLI only. Authenticating it is doppler-cli-oidc-auth.
 name: 'Install Doppler CLI (signature-verified)'
-description: 'Install a Doppler CLI release only after verifying Doppler''s signature on it. Linux x86_64 runners only; fails on any other.'
+description: 'Install the Doppler CLI release named by DOPPLER_CLI_VERSION in the caller''s .github/versions.env, only after verifying Doppler''s signature on it. Linux x86_64 runners only; fails on any other.'
 inputs:
-  version:
-    description: 'Doppler CLI version, X.Y.Z (a leading v is accepted). Read it from the caller''s versions.env; there is deliberately no default.'
-    required: true
   install-dir:
     description: 'Directory to install the doppler binary into'
     required: false
@@ -24,11 +22,17 @@ inputs:
 runs:
   using: 'composite'
   steps:
+    # Implements: HHT-OPS-composite-action-library/A+F
+    - name: Read the Doppler CLI version from the caller's versions.env
+      id: versions
+      shell: bash
+      run: '"${GITHUB_ACTION_PATH}/../../../scripts/versions-env/read-versions-env.sh" DOPPLER_CLI_VERSION'
+
     # Implements: HHT-OPS-ci-tool-download-integrity/A+B
     # Implements: HHT-OPS-composite-action-library/A
     - name: Install Doppler CLI after verifying its signature
       shell: bash
       env:
-        VERSION: ${{ inputs.version }}
+        VERSION: ${{ steps.versions.outputs.DOPPLER_CLI_VERSION }}
         INSTALL_DIR: ${{ inputs.install-dir }}
       run: '"${GITHUB_ACTION_PATH}/install.sh" "$VERSION" "$INSTALL_DIR"'

@@ -218,7 +218,15 @@ jobs:
             echo "::error::.github/versions.env is missing; it pins DOPPLER_CLI_VERSION for the reset job image."
             exit 1
           fi
-          set -a; source .github/versions.env; set +a
+          # Parsed, not sourced: the caller's file runs no code in this job.
+          DOPPLER_CLI_VERSION="$(grep -E '^DOPPLER_CLI_VERSION=' .github/versions.env | tail -n 1)" || DOPPLER_CLI_VERSION=""
+          DOPPLER_CLI_VERSION="${DOPPLER_CLI_VERSION#DOPPLER_CLI_VERSION=}"
+          DOPPLER_CLI_VERSION="${DOPPLER_CLI_VERSION%$'\r'}"
+          if [[ "$DOPPLER_CLI_VERSION" =~ ^\"(.*)\"$ ]]; then DOPPLER_CLI_VERSION="${BASH_REMATCH[1]}"; fi
+          if [ -n "$DOPPLER_CLI_VERSION" ] && ! [[ "$DOPPLER_CLI_VERSION" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::.github/versions.env: DOPPLER_CLI_VERSION must be X.Y.Z (a leading v is accepted)."
+            exit 1
+          fi
           if [ -z "${DOPPLER_CLI_VERSION:-}" ]; then
             echo "::error::.github/versions.env does not pin DOPPLER_CLI_VERSION."
             exit 1

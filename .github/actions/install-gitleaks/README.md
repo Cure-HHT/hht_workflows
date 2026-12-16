@@ -16,15 +16,18 @@ later download must match it.
 
 ## Usage
 
+    - uses: actions/checkout@<sha>
     - uses: Cure-HHT/hht_workflows/.github/actions/install-gitleaks@<sha>
-      with:
-        version: ${{ env.GITLEAKS_VERSION }}
+
+The version is `GITLEAKS_VERSION` in the calling repository's
+`.github/versions.env`, read at `$GITHUB_WORKSPACE`, so the caller checks its
+repository out at the workspace root first. A missing file or key fails the
+step. An optional `GITLEAKS_SHA256` there lets the caller assert the digest it
+expects; it must agree with `digests` and cannot admit an unrecorded version.
 
 A version with no line in `digests` is refused. To move to a new gitleaks, add
 `<version> <sha256>` to `digests` (from the release's checksums file, confirmed
-against a downloaded copy), release this repository, and re-pin consumers. The
-optional `sha256` input lets a caller assert the digest it expects; it must
-agree with `digests` and cannot admit an unrecorded version.
+against a downloaded copy), release this repository, and re-pin consumers.
 
 ## Runners
 

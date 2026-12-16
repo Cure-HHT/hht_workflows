@@ -55,6 +55,8 @@ on:
       - 'Dockerfile.pipeline'
       - 'scripts/pipeline/**'
       - 'tests/**'
+      - 'scripts/versions-env/**'
+      - '.github/versions.env'
       - 'bootstrap/**'
       - 'pyproject.toml'
       - '.pre-commit-hooks.yaml'
@@ -144,9 +146,8 @@ jobs:
       # digest-checked path; REQUIRE_GITLEAKS turns a missing binary into a
       # failure rather than a skip.
       - name: Install gitleaks for the secrets-scan tests
+        # GITLEAKS_VERSION in .github/versions.env.
         uses: ./.github/actions/install-gitleaks
-        with:
-          version: 8.29.0
       # Verifies: HHT-OPS-no-secrets-in-tf-state/F
       - name: Run secrets-scan archive tests
         env:
@@ -235,6 +236,10 @@ jobs:
         run: |
           set -euo pipefail
           pytest tests/test_docker_hub_mirror_wiring.py -v
+      - name: Run versions.env reader tests
+        run: |
+          set -euo pipefail
+          pytest tests/test_versions_env.py -v
       # The refusal program the pipeline image carries. Its load-bearing case is
       # that an ABSENT verdict refuses: a missing result means the step never
       # ran, and reading that as a pass is how a gate reports success for work
@@ -243,24 +248,27 @@ jobs:
         run: |
           set -euo pipefail
           pytest pipeline/tests/ -v
-      # pandoc pinned to the same release the build-urs action installs: the
+      # pandoc pinned to the release the build-urs readiness job installs: the
       # docx reference builder seeds from pandoc's default data file, so an
-      # unpinned pandoc makes these assertions track the runner image.
+      # unpinned pandoc makes these assertions track the runner image. Both
+      # read PANDOC_VERSION and PANDOC_SHA256 from .github/versions.env, so
+      # they cannot disagree about which pandoc they mean, or which bytes.
+      - name: Read the pandoc pin from versions.env
+        id: versions
+        run: scripts/versions-env/read-versions-env.sh PANDOC_VERSION PANDOC_SHA256
       # Implements: HHT-OPS-ci-tool-download-integrity/A+B
       - name: Install pandoc + urs-compile test deps
+        env:
+          PANDOC_VERSION: ${{ steps.versions.outputs.PANDOC_VERSION }}
+          PANDOC_SHA256: ${{ steps.versions.outputs.PANDOC_SHA256 }}
         run: |
           set -euo pipefail
-          # Read the pin and its digest from the build-urs action's defaults so
-          # this job and the action can never disagree about which pandoc they
-          # mean, or about which bytes that is.
-          PANDOC_VERSION="$(python3 -c "import yaml;print(yaml.safe_load(open('.github/actions/build-urs/action.yml'))['inputs']['pandoc-version']['default'])")"
-          PANDOC_SHA256="$(python3 -c "import yaml;print(yaml.safe_load(open('.github/actions/build-urs/action.yml'))['inputs']['pandoc-sha256']['default'])")"
           echo "pinned pandoc: ${PANDOC_VERSION}"
           deb="$(mktemp --suffix=.deb)"
           curl -fsSL -o "$deb" \
             "https://github.com/jgm/pandoc/releases/download/${PANDOC_VERSION}/pandoc-${PANDOC_VERSION}-1-amd64.deb"
           if ! echo "${PANDOC_SHA256}  ${deb}" | sha256sum -c -; then
-            echo "::error::pandoc-${PANDOC_VERSION}-1-amd64.deb does not match build-urs's pandoc-sha256; refusing to install it" >&2
+            echo "::error::pandoc-${PANDOC_VERSION}-1-amd64.deb does not match PANDOC_SHA256 in .github/versions.env; refusing to install it" >&2
             exit 1
           fi
           sudo dpkg -i "$deb"

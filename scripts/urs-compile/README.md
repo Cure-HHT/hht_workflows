@@ -220,23 +220,23 @@ In a consumer-repo workflow:
 
 ```yaml
 - uses: actions/checkout@v7
-  with: { path: primary }
 - uses: actions/checkout@v7
   with:
     repository: Cure-HHT/hht_diary
     path: associate
     token: ${{ secrets.ASSOCIATE_REPO_TOKEN }}
-- uses: Cure-HHT/hht_workflows/.github/actions/build-urs@main
+- uses: Cure-HHT/hht_workflows/.github/actions/build-urs@<commit-sha>
   with:
-    primary-root: primary
     associate-root: associate
-    elspais-version: ${{ env.ELSPAIS_VERSION }}  # pin from .github/versions.env
 ```
 
-`elspais-version` is required: the action installs that exact PyPI release
-(`pip install elspais==<version>`) so URS builds are reproducible and traceable
-to a known tool version. Source it from the caller repo's
-`.github/versions.env` (`ELSPAIS_VERSION`).
+The tool versions are the caller's: the action reads `ELSPAIS_VERSION`,
+`PYTHON_VERSION`, `PANDOC_VERSION` and `PANDOC_SHA256` from the calling
+repository's `.github/versions.env` at `$GITHUB_WORKSPACE`, so the caller
+checks its own repository out at the workspace root. It installs that exact
+elspais release (`pip install elspais==<version>`), so URS builds are
+reproducible and traceable to a known tool version. A missing file or key
+fails the build.
 
 The action installs pandoc, xelatex, and elspais; runs `compile-urs.sh`;
 and uploads the four URS deliverables as a `urs-deliverables` artifact.

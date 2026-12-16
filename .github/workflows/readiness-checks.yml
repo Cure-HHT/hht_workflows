@@ -19,15 +19,18 @@ on:
   push:
     branches: [main]
     # Every input the no-op job's decision reads must be listed here too:
-    # build-urs and build-oq exercise the generators under scripts/, and
-    # cosign-verify reads its fixture, so a change to only one of those on
-    # main would otherwise run no readiness check at all.
+    # build-urs and build-oq exercise the generators under scripts/, every
+    # action reads its tool versions from .github/versions.env through
+    # scripts/versions-env, and cosign-verify reads its fixture, so a change to
+    # only one of those on main would otherwise run no readiness check at all.
     paths:
       - '.github/actions/**'
       - '.github/fixtures/**'
       - 'scripts/urs-compile/**'
       - 'scripts/oq-compile/**'
       - 'scripts/reproducible/**'
+      - 'scripts/versions-env/**'
+      - '.github/versions.env'
       - '.github/workflows/readiness-checks.yml'
   pull_request: {}    # always run on PR so the required status check always reports
   workflow_dispatch: {}
@@ -86,16 +89,12 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - name: Install Doppler CLI
-        # Pin Doppler CLI version. Mirrors hht_admin's canonical pin in
-        # cure-hht/hht_admin/.github/versions.env (DOPPLER_CLI_VERSION) so
-        # the readiness check exercises the action against the same CLI
-        # version downstream consumers run in production. Bump path: bump
-        # in hht_admin/.github/versions.env first, then update this inline
-        # pin to match. Installed through install-doppler-cli, which checks
-        # Doppler's release signature instead of piping install.sh to sudo.
+        # The version is DOPPLER_CLI_VERSION in this repository's
+        # .github/versions.env, which tracks hht_admin's pin so the readiness
+        # check exercises the action against the CLI consumers run. Installed
+        # through install-doppler-cli, which checks Doppler's release
+        # signature instead of piping install.sh to sudo.
         uses: ./.github/actions/install-doppler-cli
-        with:
-          version: v3.75.1
       - name: Mint Doppler CLI token via doppler-cli-oidc-auth
         # Reuse the existing readiness identity if a CLI-specific one is
         # not provisioned. The action only needs the identity ID; project
@@ -494,10 +493,9 @@ jobs:
             commit -q --allow-empty -m "readiness fixture"
           git init -q scripts/urs-compile/test_compile_urs/fixtures/readiness/associate
       - name: Compile the readiness fixture
+        # Tool versions come from this repository's .github/versions.env.
         uses: ./.github/actions/build-urs
         with:
-          # Tracks the estate-wide elspais pin (consumers' .github/versions.env).
-          elspais-version: "0.130.5"
           primary-root: scripts/urs-compile/test_compile_urs/fixtures/readiness/primary
           associate-roots: scripts/urs-compile/test_compile_urs/fixtures/readiness/associate
           manifest: spec/URS-manifest/urs.yaml
@@ -555,11 +553,10 @@ jobs:
         # explicitly: with neither, the action refuses rather than use the clock.
         run: git init -q scripts/oq-compile/test_oq_compile/fixtures/readiness/primary
       - name: Compile the readiness fixture
+        # Tool versions come from this repository's .github/versions.env.
         uses: ./.github/actions/build-oq
         with:
           source-date-epoch: '1788998400'
-          # Tracks the estate-wide elspais pin (consumers' .github/versions.env).
-          elspais-version: "0.130.5"
           primary-root: scripts/oq-compile/test_oq_compile/fixtures/readiness/primary
           manifest: spec/OQ-manifest/oq.yaml
       - name: Assert deliverables exist and carry fixture content
@@ -883,9 +880,12 @@ jobs:
       actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - name: Read tool versions from versions.env
+        id: versions
+        run: scripts/versions-env/read-versions-env.sh PYTHON_VERSION
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
-          python-version: '3.12'
+          python-version: ${{ steps.versions.outputs.PYTHON_VERSION }}
       - name: Unit-test the context derivation
         run: |
           set -euo pipefail
@@ -1025,9 +1025,12 @@ jobs:
       contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - name: Read tool versions from versions.env
+        id: versions
+        run: scripts/versions-env/read-versions-env.sh PYTHON_VERSION
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
-          python-version: '3.12'
+          python-version: ${{ steps.versions.outputs.PYTHON_VERSION }}
       - name: Unit-test the linter
         run: |
           set -euo pipefail
@@ -1096,20 +1099,24 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - name: Refusal paths (offline)
         run: bash .github/actions/install-doppler-cli/tests/install_test.sh
+      - name: Read tool versions from versions.env
+        id: versions
+        run: scripts/versions-env/read-versions-env.sh DOPPLER_CLI_VERSION
       - name: Install a real release via the action
         uses: ./.github/actions/install-doppler-cli
-        with:
-          version: v3.75.1
-      - name: Assert the installed CLI is the requested version
+      - name: Assert the installed CLI is the version versions.env declares
+        env:
+          WANT: ${{ steps.versions.outputs.DOPPLER_CLI_VERSION }}
         run: |
           set -euo pipefail
-          doppler --version | grep -q '3.75.1'
+          doppler --version | grep -qF "${WANT#v}"
 
   install-gitleaks:
     # Verifies: HHT-OPS-ci-tool-download-integrity/A+B
     #   The real release installs after matching its recorded digest; a
-    #   caller digest that disagrees is refused; the offline suite drives the
-    #   rest (changed tarball, unrecorded version, bad version).
+    #   caller digest (GITLEAKS_SHA256 in versions.env) that disagrees is
+    #   refused; the offline suite drives the rest (changed tarball,
+    #   unrecorded version, bad version).
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -1117,21 +1124,27 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - name: Refusal paths (offline)
         run: bash .github/actions/install-gitleaks/tests/install_test.sh
+      - name: Read tool versions from versions.env
+        id: versions
+        run: scripts/versions-env/read-versions-env.sh GITLEAKS_VERSION
       - name: Install a real release via the action
         uses: ./.github/actions/install-gitleaks
-        with:
-          version: 8.29.0
-      - name: Assert the installed scanner is the requested version
+      - name: Assert the installed scanner is the version versions.env declares
+        env:
+          WANT: ${{ steps.versions.outputs.GITLEAKS_VERSION }}
         run: |
           set -euo pipefail
-          gitleaks version | grep -qx '8.29.0'
+          gitleaks version | grep -qxF "${WANT#v}"
+      # The caller's digest is read from the workspace's versions.env, so the
+      # negative case declares a wrong one there. This job's checkout is not
+      # used after it.
+      - name: Declare a disagreeing caller digest
+        run: echo 'GITLEAKS_SHA256=0000000000000000000000000000000000000000000000000000000000000000' >> .github/versions.env
       - name: A disagreeing caller digest is refused (negative case)
         id: wrong-digest
         continue-on-error: true
         uses: ./.github/actions/install-gitleaks
         with:
-          version: 8.29.0
-          sha256: '0000000000000000000000000000000000000000000000000000000000000000'
           install-dir: ${{ runner.temp }}
       - name: Assert the negative case failed
         env:
@@ -1213,12 +1226,16 @@ jobs:
             echo "${key}=${value}" >> "$GITHUB_OUTPUT"
             echo "${key}: ${value}"
           }
-          decide cosign    '^\.github/((actions|fixtures)/cosign-verify|actions/docker-hub-mirror)/'
+          # Each of these actions reads its tool versions from
+          # .github/versions.env through scripts/versions-env, so both are
+          # inputs of all three.
+          versions='|^scripts/versions-env/|^\.github/versions\.env$'
+          decide cosign    "^\.github/((actions|fixtures)/cosign-verify|actions/docker-hub-mirror)/${versions}"
           # Both compiles run scripts/reproducible/normalise.py on what they write.
-          decide urs       '^(\.github/actions/build-urs|scripts/urs-compile|scripts/reproducible)/'
+          decide urs       "^(\.github/actions/build-urs|scripts/urs-compile|scripts/reproducible)/${versions}"
           # oq_compile imports urs_compile (scripts/oq-compile/oq_compile/urs_sections.py),
           # so urs-compile is an input of build-oq as well.
-          decide oq        '^(\.github/actions/build-oq|scripts/(oq|urs)-compile|scripts/reproducible)/'
+          decide oq        "^(\.github/actions/build-oq|scripts/(oq|urs)-compile|scripts/reproducible)/${versions}"
           decide preflight '^\.github/actions/(sponsor-base-preflight|docker-hub-mirror)/'
 
   # Implements: HHT-OPS-failure-notification-routing/A
