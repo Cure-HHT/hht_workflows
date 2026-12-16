@@ -1,6 +1,7 @@
 # Security - Check for Secrets — composite action.
 #
-# Runs gitleaks against the consumer repo's full git history.
+# Runs gitleaks against the consumer repo's full git history, then scans
+# every archive in that history, found by its bytes rather than its name.
 #
 # If the consumer repo commits a gitleaks baseline file (default
 # `.gitleaks-baseline.json`), it is passed via `--baseline-path` so
@@ -61,3 +62,13 @@ runs:
           echo "Remove all secrets before merging. Use Doppler / env vars."
           exit 1
         fi
+
+    # gitleaks opens an archive only when its file name carries an archive
+    # extension. A Terraform plan is a zip saved as `tfplan` or `*.tfplan`,
+    # holding copies of state, so the history scan above passes it unread.
+    # This step selects archives by content and scans their members. A
+    # finding's fingerprint names the blob; `.gitleaksignore` excuses one.
+    # Implements: HHT-OPS-no-secrets-in-tf-state/F
+    - name: Scan archives in history, whatever their names
+      shell: bash
+      run: python3 "${GITHUB_ACTION_PATH}/scan_archives.py" --repo .

@@ -33,6 +33,7 @@ hooks/confidential-terms-scan/tests
 .github/actions/obtain-upstream/tests
 .github/actions/build-urs/tests
 .github/actions/cosign-verify/tests
+.github/actions/secrets-scan/tests
 scripts/publish/tests
 .github/actions/cloud-run-resolve-serving-digest/tests
 .github/actions/cloud-run-deploy-no-traffic/tests
