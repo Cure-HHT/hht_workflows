@@ -183,7 +183,7 @@ jobs:
 # matching anything. The second limb closes the obvious workaround.
 
 WORKFLOW_RUN_ENUM = """
-name: Pager
+name: Alert
 on:
   workflow_run:
     workflows: ["Build", "Test"]
@@ -197,13 +197,13 @@ jobs:
 
 
 def test_workflow_run_enumeration_is_rejected():
-    violations = lint.check("pager.yml", WORKFLOW_RUN_ENUM)
+    violations = lint.check("alert.yml", WORKFLOW_RUN_ENUM)
     assert any("workflow_run" in v and "enumeration" in v for v in violations)
 
 
 def test_workflow_run_without_workflows_key_is_not_an_enumeration():
     src = """
-name: Pager
+name: Alert
 on:
   workflow_run:
     types: [completed]
@@ -215,7 +215,7 @@ jobs:
 """
     # It enumerates nothing, so rule C must stay silent. It is also not
     # push/schedule triggered, so rule A does not apply either.
-    assert lint.check("pager.yml", src) == []
+    assert lint.check("alert.yml", src) == []
 
 
 ALL_WORKFLOWS = """
@@ -275,7 +275,7 @@ def test_enumeration_is_flagged_on_an_otherwise_exempt_workflow():
     # The original defect's workflow was workflow_run-triggered only, so it
     # is not "covered" by rule A. Rule C must be evaluated before the
     # covered-trigger early return, or the defect stays undetectable.
-    assert lint.check("pager.yml", WORKFLOW_RUN_ENUM) != []
+    assert lint.check("alert.yml", WORKFLOW_RUN_ENUM) != []
 
 
 def test_enumeration_is_flagged_under_a_semantic_exempt_marker():
@@ -313,7 +313,7 @@ def test_enumeration_lookup_from_a_file_is_rejected():
     # Assertion C limb 2: the obvious workaround for limb 1 is to move the
     # workflow-name list out of `on:` and into a text file. Same defect.
     src = """
-name: Pager
+name: Alert
 on:
   workflow_run:
     types: [completed]
@@ -326,7 +326,7 @@ jobs:
       - if: failure()
         uses: Cure-HHT/hht_workflows/.github/actions/slack-notify@abc
 """
-    violations = lint.check("pager.yml", src)
+    violations = lint.check("alert.yml", src)
     assert any("enumeration" in v for v in violations), violations
 
 
@@ -334,7 +334,7 @@ def test_mentioning_workflow_run_name_in_a_message_is_not_an_enumeration():
     # The proxy must not fire on ordinary message text — that would make the
     # gate unusable for any legitimate workflow_run consumer.
     src = """
-name: Pager
+name: Alert
 on:
   workflow_run:
     types: [completed]
@@ -346,7 +346,7 @@ jobs:
       - if: failure()
         uses: Cure-HHT/hht_workflows/.github/actions/slack-notify@abc
 """
-    assert lint.check("pager.yml", src) == []
+    assert lint.check("alert.yml", src) == []
 
 
 def test_unrelated_input_next_to_the_workflow_name_is_not_an_enumeration():
@@ -355,7 +355,7 @@ def test_unrelated_input_next_to_the_workflow_name_is_not_an_enumeration():
     # ordinary parameterised announcement, and rejecting it would block
     # legitimate adoption with a message that is untrue for it.
     src = """
-name: Pager
+name: Alert
 on:
   workflow_run:
     types: [completed]
@@ -367,7 +367,7 @@ jobs:
       - if: failure()
         uses: Cure-HHT/hht_workflows/.github/actions/slack-notify@abc
 """
-    assert lint.check("pager.yml", src) == []
+    assert lint.check("alert.yml", src) == []
 
 
 def test_reading_an_unrelated_file_next_to_the_workflow_name_is_not_an_enumeration():
@@ -375,7 +375,7 @@ def test_reading_an_unrelated_file_next_to_the_workflow_name_is_not_an_enumerati
     # in the same `run:` body that echoes the workflow name is not a lookup
     # of the workflow against an enumeration.
     src = """
-name: Pager
+name: Alert
 on:
   workflow_run:
     types: [completed]
@@ -389,7 +389,7 @@ jobs:
       - if: failure()
         uses: Cure-HHT/hht_workflows/.github/actions/slack-notify@abc
 """
-    assert lint.check("pager.yml", src) == []
+    assert lint.check("alert.yml", src) == []
 
 
 def test_enumeration_in_an_if_expression_is_rejected():
@@ -397,7 +397,7 @@ def test_enumeration_in_an_if_expression_is_rejected():
     # than as shell. A `run:`-only scan accepts it, which is why limb 2 reads
     # step-level and job-level `if:` too.
     src = """
-name: Pager
+name: Alert
 on:
   workflow_run:
     types: [completed]
@@ -408,13 +408,13 @@ jobs:
       - if: contains(fromJSON(vars.WATCHED_WORKFLOWS), github.event.workflow_run.name)
         uses: Cure-HHT/hht_workflows/.github/actions/slack-notify@1111111111111111111111111111111111111111
 """
-    violations = lint.check("pager.yml", src)
+    violations = lint.check("alert.yml", src)
     assert any("enumeration" in v for v in violations), violations
 
 
 def test_enumeration_in_a_job_level_if_expression_is_rejected():
     src = """
-name: Pager
+name: Alert
 on:
   workflow_run:
     types: [completed]
@@ -426,12 +426,12 @@ jobs:
       - if: failure()
         uses: Cure-HHT/hht_workflows/.github/actions/slack-notify@abc
 """
-    assert any("enumeration" in v for v in lint.check("pager.yml", src))
+    assert any("enumeration" in v for v in lint.check("alert.yml", src))
 
 
 def test_unrelated_input_in_an_if_expression_is_not_an_enumeration():
     src = """
-name: Pager
+name: Alert
 on:
   workflow_run:
     types: [completed]
@@ -442,14 +442,14 @@ jobs:
       - if: inputs.enabled && contains(github.event.workflow_run.name, 'nightly')
         uses: Cure-HHT/hht_workflows/.github/actions/slack-notify@abc
 """
-    assert lint.check("pager.yml", src) == []
+    assert lint.check("alert.yml", src) == []
 
 
 def test_enumeration_lookup_needs_a_slack_step_in_the_same_job():
     # Narrowness check: a build job that greps a data file and happens to
     # mention workflow_run is not an announcement path.
     src = """
-name: Pager
+name: Alert
 on:
   workflow_run:
     types: [completed]
@@ -459,7 +459,7 @@ jobs:
     steps:
       - run: grep -qx "${{ github.event.workflow_run.name }}" .github/watched-workflows.txt
 """
-    assert lint.check("pager.yml", src) == []
+    assert lint.check("alert.yml", src) == []
 
 
 # --- Fix-1 discriminators: rules that no test previously distinguished ----
