@@ -519,3 +519,50 @@ def test_main_adds_exact_evidence_artifact_url(monkeypatch, tmp_path):
     assert (
         f"*Evidence:* <{artifact_url}|"
         "Download device compatibility evidence>" in values["text"])
+
+
+# --- Agent-started runs (HHT-OPS-devops-action/G) ---------------------------
+
+AGENT = "curehht-agent-michael[bot]"
+
+
+def _approval(login, state="approved", kind="User"):
+    return {"state": state, "user": {"login": login, "type": kind}, "environments": [{"name": "uat"}]}
+
+
+def _fake(approvals, emails):
+    def fetch(path):
+        if path.endswith("/approvals"):
+            return approvals
+        if path.startswith("users/"):
+            return {"email": emails.get(path.split("/", 1)[1], "")}
+        return []
+    return fetch
+
+
+# Verifies: HHT-OPS-devops-action/G
+def test_agent_dispatch_dms_the_person_who_approved_and_keeps_the_channel():
+    fetch = _fake([_approval("alice")], {"alice": "alice@example.org"})
+    assert dc.delivery("workflow_dispatch", {}, AGENT, "o/r", fetch, "42") == ("channel", "alice@example.org")
+
+
+# Verifies: HHT-OPS-devops-action/G
+def test_agent_dispatch_skips_agents_bots_and_rejections_when_choosing_the_approver():
+    fetch = _fake([_approval("bob", state="rejected"), _approval("cure-hht-agent"),
+                   _approval("someapp[bot]", kind="Bot"), _approval("carol")],
+                  {"carol": "carol@example.org", "bob": "bob@example.org"})
+    assert dc.delivery("workflow_dispatch", {}, AGENT, "o/r", fetch, "42") == ("channel", "carol@example.org")
+
+
+# Verifies: HHT-OPS-devops-action/G
+def test_agent_dispatch_before_any_approval_posts_to_the_channel_only():
+    assert dc.delivery("workflow_dispatch", {}, AGENT, "o/r", _fake([], {}), "42") == ("channel", "")
+
+
+def test_agent_dispatch_with_an_unreadable_record_posts_to_the_channel_only():
+    assert dc.delivery("workflow_dispatch", {}, AGENT, "o/r", lambda path: None, "42") == ("channel", "")
+
+
+def test_agent_dispatch_is_never_resolved_to_the_agents_own_email():
+    fetch = _fake([], {AGENT: "noreply@example.org"})
+    assert dc.delivery("workflow_dispatch", {}, AGENT, "o/r", fetch, "42") == ("channel", "")
