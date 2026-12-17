@@ -49,6 +49,12 @@ triggered the run:
   triggerer only** — no channel post. If it does not resolve, the action
   falls back to a **channel post** whose body names the actor
   (`*Triggered by:* @<actor>`) so a human can still tell who dispatched it.
+- **`workflow_dispatch` by an Agent Identity** (`curehht-agent-<developer>`,
+  or the earlier `cure-hht-agent`) — a channel post, plus a DM to the first
+  person in the run's approval record who approved it, resolved by the same
+  cascade. An agent cannot receive a DM, and that approver is the person who
+  authorised the attempt. A run that failed before anyone approved it posts
+  to the channel only.
 
 Either way a soft-failed delivery still surfaces an `::error::` annotation on
 the run (see below) — in dm-only mode "success" means the DM was actually

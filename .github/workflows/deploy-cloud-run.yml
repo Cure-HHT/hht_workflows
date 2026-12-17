@@ -66,6 +66,18 @@ on:
         required: false
         type: string
         default: ""
+      first_approval_environment:
+        # Set by a caller that chains a first approval environment before this
+        # deploy's own. The deploy job then admits an agent identity as the
+        # starter, refuses an attempt an agent identity re-ran, and refuses
+        # unless the two environments were approved by two different people,
+        # each a person and neither the starter nor the re-runner. Empty keeps
+        # the single-gate rule: no agent starts or re-runs a deploy beyond dev
+        # and qa.
+        description: "GitHub environment approved before this deploy's own; empty for a single gate."
+        required: false
+        type: string
+        default: ""
       verify_source_project:
         # Set by a promotion. GitHub holds the deploy job before its first step,
         # so a check placed there runs AFTER the approval -- the only place the
@@ -379,9 +391,13 @@ jobs:
     # The environment binding gates this job on the target environment's
     # protection rules and supplies its Doppler runtime identity.
     environment: ${{ inputs.approval_environment != '' && inputs.approval_environment || inputs.target-env }}
+    # actions: read is for the run's approval record, which the chained
+    # two-person check reads. Every caller grants it: a called job cannot hold
+    # a scope its caller did not grant, and GitHub refuses the run at startup.
     permissions:
       contents: read
       id-token: write
+      actions: read
     env:
       TARGET_ENV: ${{ inputs.target-env }}
       SERVICE_NAME: ${{ inputs.service-name }}
@@ -405,21 +421,44 @@ jobs:
       #   An agent identity (curehht-agent-*, or the earlier cure-hht-agent)
       #   holds Actions: write, which also dispatches the caller. It may start
       #   and re-run a deploy to a development or QA environment. Any other
-      #   target needs a person's approval of the attempt, and this workflow
-      #   cannot prove one held this job, so an agent neither starts nor
-      #   re-runs it. First, and in this job itself, because "Re-run jobs"
-      #   runs this job alone on the earlier attempt's approval, and
-      #   github.triggering_actor is then the re-runner. An unrecognised
-      #   target name counts as neither development nor QA.
+      #   target needs a person's approval of each attempt. With a single gate
+      #   this workflow cannot prove one held this job, so an agent neither
+      #   starts nor re-runs it. With a chained first approval environment the
+      #   next step proves two people approved, so an agent may start the run;
+      #   it still may not re-run one, because a re-run carries the earlier
+      #   attempt's approvals rather than its own. First, and in this job
+      #   itself, because "Re-run jobs" runs this job alone on the earlier
+      #   attempt's approval, and github.triggering_actor is then the
+      #   re-runner. An unrecognised target name counts as neither development
+      #   nor QA.
       - name: Refuse an agent identity as starter or re-runner of a deploy beyond dev and qa
         env:
           ACTOR: ${{ github.actor }}
           TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+          RUN_ATTEMPT: ${{ github.run_attempt }}
+          FIRST_APPROVAL_ENV: ${{ inputs.first_approval_environment }}
+          BOUND_ENV: ${{ inputs.approval_environment != '' && inputs.approval_environment || inputs.target-env }}
         run: |
           set -euo pipefail
           shopt -s nocasematch
+          if [ -n "$FIRST_APPROVAL_ENV" ] && [ "$FIRST_APPROVAL_ENV" = "$BOUND_ENV" ]; then
+            echo "::error::The first approval environment '$FIRST_APPROVAL_ENV' is this deploy's own; a chain needs two different environments."
+            exit 1
+          fi
           # Bare `dev`/`qa` or `<anything>-dev`/`<anything>-qa`.
           if [[ "$TARGET_ENV" =~ ^(.+-)?(dev|qa)$ ]]; then echo "development or QA: an agent may deploy it"; exit 0; fi
+          if [ -n "$FIRST_APPROVAL_ENV" ]; then
+            if ! [[ "$RUN_ATTEMPT" =~ ^[1-9][0-9]*$ ]]; then
+              echo "::error::Run attempt '$RUN_ATTEMPT' is not a positive integer; refusing rather than guessing whether this is a re-run."
+              exit 1
+            fi
+            if [ "$RUN_ATTEMPT" -gt 1 ] && [[ "$TRIGGERING_ACTOR" =~ ^cure-?hht-agent ]]; then
+              echo "::error::Attempt $RUN_ATTEMPT was re-run by '$TRIGGERING_ACTOR', an agent identity. A re-run reuses the earlier attempt's approvals, so an agent may not re-run a deploy to '$TARGET_ENV'; a person re-runs it or a new run is dispatched."
+              exit 1
+            fi
+            echo "Chained approvals: starter '$ACTOR', attempt $RUN_ATTEMPT by '${TRIGGERING_ACTOR:-none}' admitted; two people must approve."
+            exit 0
+          fi
           for who in "$ACTOR" "$TRIGGERING_ACTOR"; do
             if [[ "$who" =~ ^cure-?hht-agent ]]; then
               echo "::error::'$who' is an agent identity. An agent may not start or re-run a deploy to '$TARGET_ENV', which is neither development nor QA; a person dispatches it."
@@ -427,6 +466,20 @@ jobs:
             fi
           done
           echo "Starter '$ACTOR', re-runner '${TRIGGERING_ACTOR:-none}': not agent identities."
+
+      # Implements: HSI-OPS-promotion-gate-uat/B+K
+      # Implements: HHT-OPS-cicd-app-operations/R
+      #   The deploy's own approval is granted on this job, so this is the
+      #   first point at which both approvals exist and the last before
+      #   anything changes. GitHub lets one person approve both environments;
+      #   this refuses unless two different people did, each a person rather
+      #   than an agent identity, neither the starter nor the re-runner.
+      - name: Require two different people for the chained approvals
+        if: inputs.first_approval_environment != ''
+        uses: Cure-HHT/hht_workflows/.github/actions/distinct-approvers@12fc7eba44764d87458fac7591f19a886ebfee1a  # unreleased, on next
+        with:
+          mode: require
+          environments: ${{ inputs.first_approval_environment }} ${{ inputs.approval_environment != '' && inputs.approval_environment || inputs.target-env }}
 
       # The first thing that runs after a reviewer approves. An approval is
       # granted against a digest, and the source environment is free to move
