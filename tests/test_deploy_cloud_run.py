@@ -599,7 +599,7 @@ def test_an_agent_starts_and_re_runs_a_dev_or_qa_deploy(target):
 CHAIN_STEP = "Require two different people for the chained approvals"
 
 
-# Verifies: HSI-OPS-promotion-gate-uat/B
+# Verifies: HSI-OPS-promotion-gate-uat/B+K
 def test_the_two_person_check_follows_the_agent_guard_and_precedes_any_credential():
     steps = DOC["jobs"]["deploy"]["steps"]
     assert steps[1]["name"] == CHAIN_STEP

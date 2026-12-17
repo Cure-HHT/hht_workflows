@@ -69,7 +69,7 @@ def _review_fields(i, review):
     return user, login, names
 
 
-# Implements: HSI-OPS-promotion-gate-uat/B
+# Implements: HSI-OPS-promotion-gate-uat/B+K
 # Implements: HHT-OPS-cicd-app-operations/R
 def check(approvals, envs: list[str], dispatchers: list[str]) -> dict[str, list[str]]:
     """Return {environment: [approver logins]} or raise Refused."""

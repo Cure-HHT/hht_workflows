@@ -1,7 +1,7 @@
 """Offline tests for distinct_approvers.py: the two-different-people check and
 the first-approver label.
 
-Verifies: HSI-OPS-promotion-gate-uat/B
+Verifies: HSI-OPS-promotion-gate-uat/B+K
 Verifies: HHT-OPS-cicd-app-operations/R
 """
 import json
