@@ -55,10 +55,13 @@ explicitly discouraged — they can change without your knowledge.
 ## Cosign version
 
 The cosign **binary** release is `COSIGN_VERSION` in the calling repository's
-`.github/versions.env` (for example `v2.5.3`, the release bundled with the
-pinned `sigstore/cosign-installer@v3.9.2`), read at `$GITHUB_WORKSPACE`. The
-caller checks its repository out at the workspace root before this action; a
-missing file or key fails the step. The installer itself stays SHA-pinned here.
+`.github/versions.env` (for example `v2.5.3` or `v3.0.6`), read at
+`$GITHUB_WORKSPACE`. The caller checks its repository out at the workspace root
+before this action; a missing file or key fails the step. The installer itself
+stays SHA-pinned here, on a `sigstore/cosign-installer` v4 release: it verifies
+a cosign v2 release through its `.sig` file and a cosign v3 release through its
+`.sigstore.json` bundles, so either major version installs. Releases below
+v2.0.0 are refused by the installer.
 
 ## Why this exists
 
