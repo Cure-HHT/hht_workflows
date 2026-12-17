@@ -1,0 +1,64 @@
+# hht_workflows/.github/actions/distinct-approvers/action.yml
+name: Distinct approvers
+description: >
+  Reads the current run's approval record and either requires that its chained
+  approval environments were approved by different people, each a person and
+  none of them the run's starter (mode `require`), or names the one person who
+  approved the first environment so the next prompt can say who may not approve
+  it (mode `name`). The job needs `actions: read`. Pin by SHA.
+
+inputs:
+  mode:
+    description: "`require` (refuses on failure) or `name` (display only, never fails)."
+    required: true
+  environments:
+    description: >
+      Space-separated GitHub environment names, in chain order. `require`
+      takes two or more; `name` takes the one whose approver is named.
+    required: true
+  next-label:
+    description: "`name` only: how the next approval is described in the notice."
+    required: false
+    default: "The next approval"
+  token:
+    description: "Token able to read this run's approvals (actions: read)."
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  approver:
+    description: "`name` only: the login that approved the first environment, or empty."
+    value: ${{ steps.run.outputs.approver }}
+
+runs:
+  using: composite
+  steps:
+    - name: Read the run's approvals
+      id: run
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        MODE: ${{ inputs.mode }}
+        ENVIRONMENTS: ${{ inputs.environments }}
+        NEXT_LABEL: ${{ inputs.next-label }}
+        ACTOR: ${{ github.actor }}
+        TRIGGERING_ACTOR: ${{ github.triggering_actor }}
+        REPO: ${{ github.repository }}
+        RUN_ID: ${{ github.run_id }}
+      run: |
+        set -euo pipefail
+        args=()
+        read -ra envs <<< "$ENVIRONMENTS"
+        for e in "${envs[@]}"; do args+=(--env "$e"); done
+        case "$MODE" in
+          require)
+            python3 "$GITHUB_ACTION_PATH/distinct_approvers.py" require "${args[@]}" \
+              --dispatcher "$ACTOR" --dispatcher "$TRIGGERING_ACTOR" \
+              --repo "$REPO" --run-id "$RUN_ID" ;;
+          name)
+            python3 "$GITHUB_ACTION_PATH/distinct_approvers.py" name "${args[@]}" \
+              --second "$NEXT_LABEL" --repo "$REPO" --run-id "$RUN_ID" ;;
+          *)
+            echo "::error::distinct-approvers: mode '$MODE' is neither require nor name."
+            exit 1 ;;
+        esac

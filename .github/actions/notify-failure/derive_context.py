@@ -13,6 +13,7 @@ Implements: HHT-OPS-failure-notification-routing/A
 """
 import json
 import os
+import re
 import subprocess
 import sys
 import uuid
@@ -139,7 +140,40 @@ def resolve_actor_email(login, repo, fetch):
     return ""
 
 
-def delivery(event_name, event, actor, repo, fetch):
+# An Agent Identity, by its registered name (`curehht-agent-<developer>`, or
+# the earlier `cure-hht-agent`), as an App (`[bot]`) or user login.
+_AGENT_RE = re.compile(r"^cure-?hht-agent", re.IGNORECASE)
+
+
+def is_agent(login):
+    return bool(_AGENT_RE.match(login or ""))
+
+
+def run_approver(repo, run_id, fetch):
+    """The first person in the run's approval record who approved, or "".
+
+    Read with the `actions: read` the standard job already holds. A person
+    here is a `User` account that is not an Agent Identity.
+    """
+    if not run_id:
+        return ""
+    reviews = fetch(f"repos/{repo}/actions/runs/{run_id}/approvals")
+    if not isinstance(reviews, list):
+        return ""
+    for review in reviews:
+        if not isinstance(review, dict) or review.get("state") != "approved":
+            continue
+        user = review.get("user")
+        if not isinstance(user, dict) or user.get("type") != "User":
+            continue
+        login = user.get("login") or ""
+        if login and not is_agent(login):
+            return login
+    return ""
+
+
+# Implements: HHT-OPS-devops-action/G
+def delivery(event_name, event, actor, repo, fetch, run_id=""):
     """Decide HOW to deliver: return (mode, dm_email).
 
     - push / schedule -> `channel`, DM the committer (email may be "" for a
@@ -151,7 +185,15 @@ def delivery(event_name, event, actor, repo, fetch):
       falls to the default workflow-failure route, and the message text still
       names the actor (`*Triggered by:* @<actor>`) so a human can tell who
       triggered it.
+    - workflow_dispatch by an Agent Identity -> `channel`, and a DM to the
+      person who approved the run, when one did. An agent cannot receive a
+      DM; the approver is the person who authorised the attempt. A run that
+      failed before anyone approved it has no such person, and posts to the
+      channel only.
     """
+    if event_name == "workflow_dispatch" and is_agent(actor):
+        approver = run_approver(repo, run_id, fetch)
+        return "channel", resolve_actor_email(approver, repo, fetch) if approver else ""
     if event_name == "workflow_dispatch":
         email = resolve_actor_email(actor, repo, fetch)
         if email:
@@ -248,7 +290,7 @@ def main():
             print(f"::warning::notify-failure: could not read the event payload "
                   f"({exc}); continuing without a committer email.")
 
-    mode, dm_email = delivery(event_name, event, actor, repo, _gh_api_json)
+    mode, dm_email = delivery(event_name, event, actor, repo, _gh_api_json, run_id)
 
     # Per-invocation delimiter: the wrapped value contains the branch name,
     # step names, and caller-supplied hint text, any of which could legally

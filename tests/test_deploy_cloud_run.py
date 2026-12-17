@@ -549,8 +549,10 @@ AGENT_STEP = "Refuse an agent identity as starter or re-runner of a deploy beyon
 AGENTS = ("curehht-agent-seth[bot]", "cure-hht-agent[bot]", "CureHHT-Agent-alice")
 
 
-def _agent_guard(target: str, actor: str, triggering: str) -> subprocess.CompletedProcess:
-    env = {**os.environ, "TARGET_ENV": target, "ACTOR": actor, "TRIGGERING_ACTOR": triggering}
+def _agent_guard(target: str, actor: str, triggering: str, first: str = "", attempt: str = "1",
+                 bound: str = "") -> subprocess.CompletedProcess:
+    env = {**os.environ, "TARGET_ENV": target, "ACTOR": actor, "TRIGGERING_ACTOR": triggering,
+           "FIRST_APPROVAL_ENV": first, "RUN_ATTEMPT": attempt, "BOUND_ENV": bound or target}
     return subprocess.run(["bash", "-c", _run_body(TEXT, AGENT_STEP)], env=env,
                           capture_output=True, text=True)
 
@@ -559,7 +561,9 @@ def _agent_guard(target: str, actor: str, triggering: str) -> subprocess.Complet
 def test_agent_refusal_is_the_deploy_jobs_first_step():
     step = DOC["jobs"]["deploy"]["steps"][0]
     assert step["name"] == AGENT_STEP, "it must precede the post-approval recheck's credential"
-    assert step["env"] == {"ACTOR": "${{ github.actor }}", "TRIGGERING_ACTOR": "${{ github.triggering_actor }}"}
+    assert step["env"]["ACTOR"] == "${{ github.actor }}"
+    assert step["env"]["TRIGGERING_ACTOR"] == "${{ github.triggering_actor }}"
+    assert step["env"]["RUN_ATTEMPT"] == "${{ github.run_attempt }}"
     assert "${{" not in step["run"]
 
 
@@ -588,3 +592,57 @@ def test_an_agent_starts_and_re_runs_a_dev_or_qa_deploy(target):
     for actor, triggering in ((AGENTS[0], AGENTS[0]), ("alice", AGENTS[1])):
         r = _agent_guard(target, actor, triggering)
         assert r.returncode == 0, r.stdout + r.stderr
+
+
+# --- Chained first approval environment --------------------------------------
+
+CHAIN_STEP = "Require two different people for the chained approvals"
+
+
+# Verifies: HSI-OPS-promotion-gate-uat/B
+def test_the_two_person_check_follows_the_agent_guard_and_precedes_any_credential():
+    steps = DOC["jobs"]["deploy"]["steps"]
+    assert steps[1]["name"] == CHAIN_STEP
+    assert steps[1]["if"] == "inputs.first_approval_environment != ''"
+    assert re.fullmatch(r"Cure-HHT/hht_workflows/\.github/actions/distinct-approvers@[0-9a-f]{40}", steps[1]["uses"])
+    assert steps[1]["with"]["mode"] == "require"
+    assert steps[1]["with"]["environments"] == (
+        "${{ inputs.first_approval_environment }} "
+        "${{ inputs.approval_environment != '' && inputs.approval_environment || inputs.target-env }}")
+
+
+# Verifies: HSI-OPS-promotion-gate-uat/B
+def test_the_deploy_job_can_read_the_runs_approvals():
+    assert DOC["jobs"]["deploy"]["permissions"].get("actions") == "read"
+    assert DOC[True]["workflow_call"]["inputs"]["first_approval_environment"]["default"] == ""
+
+
+# Verifies: HHT-OPS-cicd-app-operations/R
+@pytest.mark.parametrize("agent", AGENTS)
+def test_with_a_chain_an_agent_starts_a_uat_deploy(agent):
+    r = _agent_guard("uat", agent, agent, first="uat-qa-signoff")
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+# Verifies: HHT-OPS-cicd-app-operations/R
+@pytest.mark.parametrize("agent", AGENTS)
+def test_with_a_chain_an_agent_re_run_is_refused(agent):
+    for actor in (agent, "alice"):
+        r = _agent_guard("uat", actor, agent, first="uat-qa-signoff", attempt="2")
+        assert r.returncode != 0 and "re-run" in r.stdout
+
+
+# Verifies: HHT-OPS-cicd-app-operations/R
+def test_with_a_chain_a_person_re_runs_an_agent_started_deploy():
+    r = _agent_guard("uat", AGENTS[0], "alice", first="uat-qa-signoff", attempt="3")
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+@pytest.mark.parametrize("attempt", ["", "0", "x", "-1"])
+def test_with_a_chain_an_unreadable_attempt_is_refused(attempt):
+    assert _agent_guard("uat", AGENTS[0], AGENTS[0], first="uat-qa-signoff", attempt=attempt).returncode != 0
+
+
+def test_a_chain_whose_first_environment_is_the_deploys_own_is_refused():
+    r = _agent_guard("uat", "alice", "alice", first="uat")
+    assert r.returncode != 0 and "two different environments" in r.stdout
