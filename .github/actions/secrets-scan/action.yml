@@ -16,13 +16,9 @@
 # context.
 
 name: 'Security - Check for Secrets'
-description: 'Scan repository history for committed secrets via gitleaks'
+description: 'Scan repository history for committed secrets via gitleaks. The gitleaks version is GITLEAKS_VERSION in the caller''s .github/versions.env (an optional GITLEAKS_SHA256 there must agree with the recorded digest); a missing file or key fails the scan.'
 
 inputs:
-  gitleaks-version:
-    description: 'Gitleaks version (override default pin). Must have a recorded digest in install-gitleaks/digests.'
-    required: false
-    default: '8.29.0'
   baseline-path:
     description: 'Path to a gitleaks baseline file; passed via --baseline-path when it exists in the consumer repo'
     required: false
@@ -44,12 +40,20 @@ runs:
     # own checkout (a composite action cannot `uses:` a sibling by relative
     # path; that would resolve in the consumer's repository). One install
     # path, one digest table: a version without a recorded digest is refused.
+    # The version is the caller's: GITLEAKS_VERSION in its versions.env.
+    # Implements: HHT-OPS-composite-action-library/A+F
+    - name: Read the gitleaks version from the caller's versions.env
+      id: versions
+      shell: bash
+      run: '"${GITHUB_ACTION_PATH}/../../../scripts/versions-env/read-versions-env.sh" GITLEAKS_VERSION --optional GITLEAKS_SHA256'
+
     # Implements: HHT-OPS-ci-tool-download-integrity/A+B
     - name: Install gitleaks
       shell: bash
       env:
-        GITLEAKS_VERSION: ${{ inputs.gitleaks-version }}
-      run: '"${GITHUB_ACTION_PATH}/../install-gitleaks/install.sh" "$GITLEAKS_VERSION"'
+        GITLEAKS_VERSION: ${{ steps.versions.outputs.GITLEAKS_VERSION }}
+        GITLEAKS_SHA256: ${{ steps.versions.outputs.GITLEAKS_SHA256 }}
+      run: '"${GITHUB_ACTION_PATH}/../install-gitleaks/install.sh" "$GITLEAKS_VERSION" "$GITLEAKS_SHA256"'
 
     - name: Scan for secrets
       shell: bash

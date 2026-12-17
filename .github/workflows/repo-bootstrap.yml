@@ -18,7 +18,9 @@
 #
 # Language-agnostic: the four semantic inputs (setup/check/test/entry-doc) say
 # WHAT each command must achieve, never how — a repo keeps its own commands.
-# The `runtime` input provisions the toolchain a developer is assumed to have.
+# The `runtime` input provisions the toolchain a developer is assumed to have,
+# at the version the calling repository declares: PYTHON_VERSION in its own
+# .github/versions.env, which a python or dart runtime requires.
 #
 # Inputs reach the shell through `env:`, never `${{ }}` interpolation into a
 # run block, so a command string can never be spliced into the script body.
@@ -60,11 +62,6 @@ on:
         required: false
         type: string
         default: 'python'
-      python-version:
-        description: "Python version when runtime is 'python'."
-        required: false
-        type: string
-        default: '3.11'
       timeout-minutes:
         description: 'Job timeout.'
         required: false
@@ -85,6 +82,35 @@ jobs:
         with:
           fetch-depth: 1
 
+      # The Python a developer is assumed to have is the one the repository
+      # declares. The file is parsed, not sourced, and a missing file or key
+      # fails the job rather than falling back to a version nobody chose.
+      # Implements: HHT-OPS-composite-action-library/A+F
+      - name: Read the Python version from versions.env
+        id: versions
+        if: inputs.runtime != 'none'
+        run: |
+          set -euo pipefail
+          file=.github/versions.env
+          if [ ! -f "$file" ]; then
+            echo "::error::$file is missing. The bootstrap check reads PYTHON_VERSION from the calling repository's $file."
+            exit 1
+          fi
+          value="$(grep -E '^PYTHON_VERSION=' "$file" | tail -n 1)" || value=""
+          value="${value#PYTHON_VERSION=}"
+          value="${value%$'\r'}"
+          if [[ "$value" =~ ^\"(.*)\"$ ]]; then value="${BASH_REMATCH[1]}"; fi
+          if [ -z "$value" ]; then
+            echo "::error::$file does not declare PYTHON_VERSION. The bootstrap check requires PYTHON_VERSION in the calling repository's $file."
+            exit 1
+          fi
+          if ! [[ "$value" =~ ^[A-Za-z0-9._-]+$ ]]; then
+            echo "::error::$file: PYTHON_VERSION must be a single version token"
+            exit 1
+          fi
+          echo "PYTHON_VERSION=$value" >> "$GITHUB_OUTPUT"
+          echo "versions.env: PYTHON_VERSION=$value"
+
       # Every repo's setup activates hooks through the pre-commit framework
       # (a Python tool), so provide Python + pre-commit for both python and
       # dart runtimes. 'none' opts out entirely.
@@ -92,7 +118,7 @@ jobs:
         if: inputs.runtime != 'none'
         uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
-          python-version: ${{ inputs.python-version }}
+          python-version: ${{ steps.versions.outputs.PYTHON_VERSION }}
 
       # The pre-commit framework is the assumed-present tool a developer
       # installs once; provide it on PATH so setup-cmd can install hooks.
