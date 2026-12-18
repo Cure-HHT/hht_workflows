@@ -23,8 +23,14 @@ It writes two kinds of file:
 
 ## Run the generator
 
+Install the packages the generator imports at the versions the consuming
+repository's `.github/versions.env` declares, the same ones `build-oq`
+installs:
+
 ```sh
-pip install -r scripts/oq-compile/requirements-oq.txt
+pip install "elspais==$ELSPAIS_VERSION" \
+  "PyYAML==$DELIVERABLES_PYYAML_VERSION" \
+  "openpyxl==$DELIVERABLES_OPENPYXL_VERSION"
 scripts/oq-compile/oq-compile.sh /path/to/primary /path/to/associate
 ```
 

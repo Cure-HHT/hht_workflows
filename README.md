@@ -73,7 +73,7 @@ each action's README for usage):
 | [`release-notes-publish`](.github/actions/release-notes-publish/) | Slice the current version's section from `RELEASE_NOTES.md` + pending fragments and emit as step outputs for downstream Slack/release tooling |
 | [`confidential-terms-scan`](.github/actions/confidential-terms-scan/) | Four-surface confidential-terms scan (content, names, paths, PR metadata); prohibit list fetched at scan time from the consumer's scan-* Doppler project |
 | [`sponsor-base-preflight`](.github/actions/sponsor-base-preflight/) | Reject a sponsor build whose core base images are not digest-pinned, or whose pinned `portal-server` does not declare every permission the sponsor's `role-permissions.yaml` grants |
-| [`build-oq`](.github/actions/build-oq/) | Generate the OQ traceability deliverables (committed CSV extract plus a run-bound workbook) from the elspais graph of the calling repo and its associates; reads `ELSPAIS_VERSION` and `PYTHON_VERSION` from the calling repo's `.github/versions.env` |
+| [`build-oq`](.github/actions/build-oq/) | Generate the OQ traceability deliverables (committed CSV extract plus a run-bound workbook) from the elspais graph of the calling repo and its associates; reads `ELSPAIS_VERSION`, `PYTHON_VERSION` and the `DELIVERABLES_*` package pins from the calling repo's `.github/versions.env` |
 | [`notify-failure`](.github/actions/notify-failure/) | The single way a workflow announces its own failure: derives the failed job/step from the run's own jobs API (no per-workflow config, no workflow-name list) and delegates the post to `slack-notify` |
 | [`assert-doppler-identity-refused`](.github/actions/assert-doppler-identity-refused/) | Ask Doppler for an identity the calling job must NOT be able to hold; record the refusal in the job summary and fail the run (revoking the token, unprinted) if one is issued. The negative form of the OIDC handshake, for environment-bound identities |
 | [`install-doppler-cli`](.github/actions/install-doppler-cli/) | Install the Doppler CLI from its GitHub release after verifying Doppler's signature against the pinned release key; replaces `install.sh \| sudo sh` |
@@ -105,8 +105,8 @@ and the key. The file is parsed as `KEY=value` lines, never sourced.
 
 | Action or workflow | Keys it reads |
 |--------------------|---------------|
-| `build-urs` | `ELSPAIS_VERSION`, `PYTHON_VERSION`, `PANDOC_VERSION`, `PANDOC_SHA256` |
-| `build-oq` | `ELSPAIS_VERSION`, `PYTHON_VERSION` |
+| `build-urs` | `ELSPAIS_VERSION`, `PYTHON_VERSION`, `PANDOC_VERSION`, `PANDOC_SHA256`, `DELIVERABLES_PYYAML_VERSION`, `DELIVERABLES_JINJA2_VERSION`, `DELIVERABLES_PYTHON_DOCX_VERSION` |
+| `build-oq` | `ELSPAIS_VERSION`, `PYTHON_VERSION`, `DELIVERABLES_PYYAML_VERSION`, `DELIVERABLES_OPENPYXL_VERSION` |
 | `install-gitleaks`, `secrets-scan` | `GITLEAKS_VERSION` (optional `GITLEAKS_SHA256`) |
 | `install-doppler-cli` | `DOPPLER_CLI_VERSION` |
 | `cosign-verify` | `COSIGN_VERSION` |

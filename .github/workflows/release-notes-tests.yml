@@ -259,14 +259,21 @@ jobs:
       # unpinned pandoc makes these assertions track the runner image. Both
       # read PANDOC_VERSION and PANDOC_SHA256 from .github/versions.env, so
       # they cannot disagree about which pandoc they mean, or which bytes.
-      - name: Read the pandoc pin from versions.env
+      # Jinja2 and python-docx come from the same file, at the versions
+      # build-urs installs. PyYAML stays at the [test] extra's pin, which the
+      # package installed above requires.
+      - name: Read the pandoc and package pins from versions.env
         id: versions
-        run: scripts/versions-env/read-versions-env.sh PANDOC_VERSION PANDOC_SHA256
+        run: |
+          scripts/versions-env/read-versions-env.sh PANDOC_VERSION PANDOC_SHA256 \
+            DELIVERABLES_JINJA2_VERSION DELIVERABLES_PYTHON_DOCX_VERSION
       # Implements: HHT-OPS-ci-tool-download-integrity/A+B
       - name: Install pandoc + urs-compile test deps
         env:
           PANDOC_VERSION: ${{ steps.versions.outputs.PANDOC_VERSION }}
           PANDOC_SHA256: ${{ steps.versions.outputs.PANDOC_SHA256 }}
+          JINJA2_VERSION: ${{ steps.versions.outputs.DELIVERABLES_JINJA2_VERSION }}
+          PYTHON_DOCX_VERSION: ${{ steps.versions.outputs.DELIVERABLES_PYTHON_DOCX_VERSION }}
         run: |
           set -euo pipefail
           echo "pinned pandoc: ${PANDOC_VERSION}"
@@ -284,7 +291,10 @@ jobs:
             echo "::error::pandoc ${installed} installed, expected ${PANDOC_VERSION}" >&2
             exit 1
           fi
-          pip install --quiet -r scripts/urs-compile/requirements-compile.txt lxml
+          pip install --quiet \
+            "Jinja2==${JINJA2_VERSION}" \
+            "python-docx==${PYTHON_DOCX_VERSION}" \
+            lxml
       - name: Run urs-compile tests
         run: |
           set -euo pipefail
@@ -298,8 +308,22 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: '3.11'
+      # The generator's packages at the versions build-oq installs.
+      - name: Read the package pins from versions.env
+        id: versions
+        run: |
+          scripts/versions-env/read-versions-env.sh \
+            DELIVERABLES_PYYAML_VERSION DELIVERABLES_OPENPYXL_VERSION
       - name: Install dependencies
-        run: pip install --quiet -r scripts/oq-compile/requirements-oq.txt
+        env:
+          PYYAML_VERSION: ${{ steps.versions.outputs.DELIVERABLES_PYYAML_VERSION }}
+          OPENPYXL_VERSION: ${{ steps.versions.outputs.DELIVERABLES_OPENPYXL_VERSION }}
+        run: |
+          set -euo pipefail
+          pip install --quiet \
+            "PyYAML==${PYYAML_VERSION}" \
+            "openpyxl==${OPENPYXL_VERSION}" \
+            'pytest>=7.4'
       - name: Run oq-compile tests
         run: |
           set -euo pipefail

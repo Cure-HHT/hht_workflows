@@ -55,10 +55,16 @@ fi
 # suite needs on top.
 python3 -m pip install --quiet -e '.[test]'
 
-# The OQ report generator reads YAML and writes a workbook; neither dependency
-# is in the [test] extra, and unlike the URS compile it needs nothing a clone
-# cannot install.
-python3 -m pip install --quiet -r scripts/oq-compile/requirements-oq.txt
+# The OQ report generator also writes a workbook, which needs openpyxl at the
+# version .github/versions.env declares for build-oq. Unlike the URS compile it
+# needs nothing a clone cannot install. PyYAML stays at the [test] extra's pin,
+# which the installed package itself requires.
+versions_out="$(mktemp)"
+trap 'rm -f "$versions_out"' EXIT
+GITHUB_WORKSPACE="$REPO_ROOT" GITHUB_OUTPUT="$versions_out" \
+  scripts/versions-env/read-versions-env.sh DELIVERABLES_OPENPYXL_VERSION >/dev/null
+openpyxl_version="$(sed -n 's/^DELIVERABLES_OPENPYXL_VERSION=//p' "$versions_out")"
+python3 -m pip install --quiet "openpyxl==${openpyxl_version}"
 
 # One pytest invocation per target, driven from the list above so the two cannot disagree:
 # a target named there is a target that runs. Several hooks name their test
