@@ -26,11 +26,24 @@ BOOTSTRAP = ROOT / ".github/workflows/repo-bootstrap.yml"
 # action -> (keys it requires, inputs it must no longer declare)
 CONVERTED = {
     "build-urs": (
-        {"ELSPAIS_VERSION", "PYTHON_VERSION", "PANDOC_VERSION", "PANDOC_SHA256"},
+        {
+            "ELSPAIS_VERSION",
+            "PYTHON_VERSION",
+            "PANDOC_VERSION",
+            "PANDOC_SHA256",
+            "DELIVERABLES_PYYAML_VERSION",
+            "DELIVERABLES_JINJA2_VERSION",
+            "DELIVERABLES_PYTHON_DOCX_VERSION",
+        },
         {"elspais-version", "python-version", "pandoc-version", "pandoc-sha256"},
     ),
     "build-oq": (
-        {"ELSPAIS_VERSION", "PYTHON_VERSION"},
+        {
+            "ELSPAIS_VERSION",
+            "PYTHON_VERSION",
+            "DELIVERABLES_PYYAML_VERSION",
+            "DELIVERABLES_OPENPYXL_VERSION",
+        },
         {"elspais-version", "python-version"},
     ),
     "install-gitleaks": ({"GITLEAKS_VERSION"}, {"version", "sha256"}),
@@ -267,6 +280,64 @@ def test_no_local_caller_passes_a_removed_input():
                     if uses == f"./.github/actions/{action}":
                         passed = set((step.get("with") or {}).keys())
                         assert not passed & removed, (wf.name, job_id, passed & removed)
+
+
+# --- deliverables package pins ----------------------------------------------
+
+# action -> {distribution: versions.env key}: the Python packages each
+# generator imports, installed at exactly the caller's pin.
+DELIVERABLES = {
+    "build-oq": {
+        "elspais": "ELSPAIS_VERSION",
+        "PyYAML": "DELIVERABLES_PYYAML_VERSION",
+        "openpyxl": "DELIVERABLES_OPENPYXL_VERSION",
+    },
+    "build-urs": {
+        "elspais": "ELSPAIS_VERSION",
+        "PyYAML": "DELIVERABLES_PYYAML_VERSION",
+        "Jinja2": "DELIVERABLES_JINJA2_VERSION",
+        "python-docx": "DELIVERABLES_PYTHON_DOCX_VERSION",
+    },
+}
+
+
+def _pip_steps(action):
+    doc = yaml.safe_load((ACTIONS / action / "action.yml").read_text())
+    return [
+        s for s in doc["runs"]["steps"] if "pip install" in s.get("run", "")
+    ]
+
+
+@pytest.mark.parametrize("action", sorted(DELIVERABLES))
+def test_action_installs_every_package_at_the_callers_exact_pin(action):
+    steps = _pip_steps(action)
+    # One resolve: a later install cannot silently replace an earlier pin.
+    assert len(steps) == 1, f"{action} installs Python packages in {len(steps)} steps"
+    step = steps[0]
+    env = step.get("env") or {}
+    for dist, key in DELIVERABLES[action].items():
+        names = [
+            name
+            for name, value in env.items()
+            if value == "${{ steps.versions.outputs.%s }}" % key
+        ]
+        assert names, f"{action} does not pass {key} into its install step"
+        assert any(f'"{dist}==${{{n}}}"' in step["run"] for n in names), (
+            f"{action} does not install {dist}=={key}"
+        )
+
+
+@pytest.mark.parametrize("action", sorted(DELIVERABLES))
+def test_action_installs_no_range_or_requirements_file(action):
+    run = _pip_steps(action)[0]["run"]
+    assert " -r " not in run
+    assert ">=" not in run and "~=" not in run
+    installed = {
+        token.strip('"').split("==")[0]
+        for token in run.split()
+        if "==" in token
+    }
+    assert installed == set(DELIVERABLES[action]), installed
 
 
 # --- reset-db's inline read --------------------------------------------------

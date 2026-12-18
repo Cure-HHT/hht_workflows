@@ -16,7 +16,6 @@ scripts/urs-compile/
 ├── urs-template.latex         # Generic LaTeX template; sponsor identity comes from \sponsorName macros
 ├── urs-section-map.yaml       # Chapter/section ordering manifest
 ├── build_docx_reference.py    # Generates the pandoc docx style reference at build time
-├── requirements-compile.txt   # Python dependencies for the orchestrator
 └── test_compile_urs/          # pytest suite
 ```
 
@@ -210,7 +209,10 @@ to an arbitrary constant, so the recorded date still means something.
 Prerequisites:
 
 - `pandoc` 3.x and `xelatex` on `PATH`
-- `python3` 3.12+ with `pip install -r requirements-compile.txt`
+- `python3` 3.12+ with PyYAML, Jinja2 and python-docx at the versions the
+  consumer repo's `.github/versions.env` declares
+  (`DELIVERABLES_PYYAML_VERSION`, `DELIVERABLES_JINJA2_VERSION`,
+  `DELIVERABLES_PYTHON_DOCX_VERSION`)
 - `elspais` 0.117+ (the consumer repo's `.elspais.toml` plus a local
   `.elspais.local.toml` declaring the associate path)
 
@@ -231,12 +233,14 @@ In a consumer-repo workflow:
 ```
 
 The tool versions are the caller's: the action reads `ELSPAIS_VERSION`,
-`PYTHON_VERSION`, `PANDOC_VERSION` and `PANDOC_SHA256` from the calling
-repository's `.github/versions.env` at `$GITHUB_WORKSPACE`, so the caller
-checks its own repository out at the workspace root. It installs that exact
-elspais release (`pip install elspais==<version>`), so URS builds are
-reproducible and traceable to a known tool version. A missing file or key
-fails the build.
+`PYTHON_VERSION`, `PANDOC_VERSION`, `PANDOC_SHA256`,
+`DELIVERABLES_PYYAML_VERSION`, `DELIVERABLES_JINJA2_VERSION` and
+`DELIVERABLES_PYTHON_DOCX_VERSION` from the calling repository's
+`.github/versions.env` at `$GITHUB_WORKSPACE`, so the caller checks its own
+repository out at the workspace root. It installs exactly those releases of
+elspais and the Python packages the compile imports, so a URS built in CI and
+one built locally from the same pins use the same packages. A missing file or
+key fails the build.
 
 The action installs pandoc, xelatex, and elspais; runs `compile-urs.sh`;
 and uploads the four URS deliverables as a `urs-deliverables` artifact.
@@ -245,6 +249,10 @@ and uploads the four URS deliverables as a `urs-deliverables` artifact.
 
 ```bash
 cd scripts/urs-compile
-pip install -r requirements-compile.txt pytest
+pip install "PyYAML==$DELIVERABLES_PYYAML_VERSION" \
+  "Jinja2==$DELIVERABLES_JINJA2_VERSION" \
+  "python-docx==$DELIVERABLES_PYTHON_DOCX_VERSION" lxml pytest
 pytest test_compile_urs/
 ```
+
+The versions are the ones this repository's `.github/versions.env` declares.

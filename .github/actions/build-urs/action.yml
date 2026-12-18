@@ -14,9 +14,12 @@
 #       registry-token: ${{ secrets.GITHUB_TOKEN }}
 #
 # The tool versions come from the caller's own .github/versions.env, read at
-# $GITHUB_WORKSPACE: ELSPAIS_VERSION, PYTHON_VERSION, PANDOC_VERSION and
-# PANDOC_SHA256. The build fails when the file or any of those keys is
-# missing, so the caller checks its repository out at the workspace root.
+# $GITHUB_WORKSPACE: ELSPAIS_VERSION, PYTHON_VERSION, PANDOC_VERSION,
+# PANDOC_SHA256, and the exact versions of the Python packages the compile
+# imports, DELIVERABLES_PYYAML_VERSION, DELIVERABLES_JINJA2_VERSION and
+# DELIVERABLES_PYTHON_DOCX_VERSION. The build fails when the file or any of
+# those keys is missing, so the caller checks its repository out at the
+# workspace root.
 #
 # Each associate is obtained from the artifact it published for that commit, so
 # the deliverable and the build it describes name one revision. The action is
@@ -28,9 +31,11 @@ description: |
   Produce URS PDF + DOCX deliverables from a consumer repo holding
   spec/URS-manifest/ (cover, sponsor-info.yaml, frontmatter) and a
   sibling associate repo providing cross-referenced spec content.
-  Reads ELSPAIS_VERSION, PYTHON_VERSION, PANDOC_VERSION and PANDOC_SHA256
-  from the calling repository's $GITHUB_WORKSPACE/.github/versions.env and
-  fails when the file or any of those keys is missing.
+  Reads ELSPAIS_VERSION, PYTHON_VERSION, PANDOC_VERSION, PANDOC_SHA256,
+  DELIVERABLES_PYYAML_VERSION, DELIVERABLES_JINJA2_VERSION and
+  DELIVERABLES_PYTHON_DOCX_VERSION from the calling repository's
+  $GITHUB_WORKSPACE/.github/versions.env and fails when the file or any of
+  those keys is missing.
 
 inputs:
   primary-root:
@@ -105,24 +110,39 @@ runs:
   using: composite
   steps:
     # The versions are the caller's: its .github/versions.env is what its
-    # other jobs install, so the deliverable is built by the same tools.
+    # other jobs and its local rebuild install, so the deliverable is built by
+    # the same tools and packages.
     # Implements: HHT-OPS-composite-action-library/A+F
     - name: Read tool versions from the caller's versions.env
       id: versions
       shell: bash
       run: |
         "${{ github.action_path }}/../../../scripts/versions-env/read-versions-env.sh" \
-          ELSPAIS_VERSION PYTHON_VERSION PANDOC_VERSION PANDOC_SHA256
+          ELSPAIS_VERSION PYTHON_VERSION PANDOC_VERSION PANDOC_SHA256 \
+          DELIVERABLES_PYYAML_VERSION DELIVERABLES_JINJA2_VERSION \
+          DELIVERABLES_PYTHON_DOCX_VERSION
 
     - name: Set up Python
       uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
       with:
         python-version: ${{ steps.versions.outputs.PYTHON_VERSION }}
 
+    # One resolve over every exact pin: a pin elspais's own requirements
+    # disagree with fails the install instead of being replaced silently.
     - name: Install Python build dependencies
       shell: bash
+      env:
+        ELSPAIS_VERSION: ${{ steps.versions.outputs.ELSPAIS_VERSION }}
+        PYYAML_VERSION: ${{ steps.versions.outputs.DELIVERABLES_PYYAML_VERSION }}
+        JINJA2_VERSION: ${{ steps.versions.outputs.DELIVERABLES_JINJA2_VERSION }}
+        PYTHON_DOCX_VERSION: ${{ steps.versions.outputs.DELIVERABLES_PYTHON_DOCX_VERSION }}
       run: |
-        pip install -r "${{ github.action_path }}/../../../scripts/urs-compile/requirements-compile.txt"
+        set -euo pipefail
+        pip install \
+          "elspais==${ELSPAIS_VERSION}" \
+          "PyYAML==${PYYAML_VERSION}" \
+          "Jinja2==${JINJA2_VERSION}" \
+          "python-docx==${PYTHON_DOCX_VERSION}"
 
     # Implements: HHT-OPS-ci-tool-download-integrity/A+B
     - name: Install pandoc + LaTeX engine
@@ -157,13 +177,6 @@ runs:
           echo "::error::pandoc ${installed} installed, expected ${PANDOC_VERSION}" >&2
           exit 1
         fi
-
-    - name: Install elspais
-      shell: bash
-      env:
-        ELSPAIS_VERSION: ${{ steps.versions.outputs.ELSPAIS_VERSION }}
-      run: |
-        pip install "elspais==${ELSPAIS_VERSION}"
 
     # A deliverable enumerates obligations; the build it describes is pinned.
     # Obtaining the spec source from the artifact published for that same pin
