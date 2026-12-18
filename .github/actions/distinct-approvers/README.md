@@ -9,7 +9,7 @@ A GitHub environment releases a held job on one approval from its reviewer
 set, and its self-review setting excludes only the person who triggered the
 run. Two chained environments are therefore satisfied by one person who sits on
 both reviewer sets and approves twice. A release that must be approved by two
-different people, neither the starter (`HSI-OPS-promotion-gate-uat`, B and K),
+different people, neither the starter (`HSI-OPS-promotion-gate-uat`, B),
 each a person rather than an Agent Identity (`HHT-OPS-cicd-app-operations/R`),
 needs the check this action makes.
 
