@@ -467,7 +467,7 @@ jobs:
           done
           echo "Starter '$ACTOR', re-runner '${TRIGGERING_ACTOR:-none}': not agent identities."
 
-      # Implements: HSI-OPS-promotion-gate-uat/B+K
+      # Implements: HSI-OPS-promotion-gate-uat/B
       # Implements: HHT-OPS-cicd-app-operations/R
       #   The deploy's own approval is granted on this job, so this is the
       #   first point at which both approvals exist and the last before

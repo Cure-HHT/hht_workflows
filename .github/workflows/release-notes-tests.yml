@@ -180,7 +180,7 @@ jobs:
         run: |
           set -euo pipefail
           pytest .github/actions/cloud-run-deploy-no-traffic/tests/ -v
-      # Verifies: HSI-OPS-promotion-gate-uat/B+K
+      # Verifies: HSI-OPS-promotion-gate-uat/B
       - name: Run distinct-approvers tests
         run: |
           set -euo pipefail
