@@ -257,10 +257,11 @@ jobs:
     if: ${{ !cancelled() && contains(needs.*.result, 'failure') && github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
     permissions:
+      id-token: write
       contents: read
       actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - uses: Cure-HHT/hht_workflows/.github/actions/notify-failure@4a7ad15496d2368acd0da1a3d6dd44b8a645ea5b  # v1.9.0
+      - uses: Cure-HHT/hht_workflows/.github/actions/notify-failure@76001cacd71e7b269cee66ec53369089adbd4065  # v3.3.0
         with:
-          slack-token: ${{ secrets.SLACK_APP_OATH_TOKEN }}
+          doppler-identity-id: ${{ vars.SLACK_NOTIFY_DOPPLER_IDENTITY_ID }}

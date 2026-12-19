@@ -105,7 +105,7 @@ omitted, `routing.<event>` (must be a leaf, not a dict).
     text: |
       :white_check_mark: *Cloud Run deploy succeeded*: `${{ inputs.service-name }}` -> `${{ inputs.sponsor-env }}`
       <${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}|View workflow run>
-    slack-token: ${{ secrets.SLACK_APP_OATH_TOKEN }}
+    doppler-identity-id: ${{ vars.SLACK_NOTIFY_DOPPLER_IDENTITY_ID }}
 ```
 
 For an event with no env axis (e.g. android-build-success), simply omit
@@ -116,7 +116,7 @@ For an event with no env axis (e.g. android-build-success), simply omit
   with:
     event: android-build-success
     text: ":robot_face: Android build deployed: ..."
-    slack-token: ${{ secrets.SLACK_APP_OATH_TOKEN }}
+    doppler-identity-id: ${{ vars.SLACK_NOTIFY_DOPPLER_IDENTITY_ID }}
 ```
 
 For richer rendering — Block Kit table, dividers, rich_text, etc. —
@@ -138,7 +138,7 @@ validates that `blocks` parses as a JSON array before posting:
           [{"type":"raw_text","text":"version"}, {"type":"raw_text","text":"1.0.26"}]
         ]}
       ]
-    slack-token: ${{ secrets.SLACK_APP_OATH_TOKEN }}
+    doppler-identity-id: ${{ vars.SLACK_NOTIFY_DOPPLER_IDENTITY_ID }}
 ```
 
 ## Channel bookmark
@@ -189,7 +189,7 @@ token (only when `bookmark-title` is set).
     env:   ${{ inputs.sponsor-env }}
     text:  "..."
     bookmark-title: "Cloud Run live versions (Sponsor / ${{ inputs.sponsor-env }})"
-    slack-token: ${{ secrets.SLACK_APP_OATH_TOKEN }}
+    doppler-identity-id: ${{ vars.SLACK_NOTIFY_DOPPLER_IDENTITY_ID }}
 ```
 
 **Disabling.** Omit `bookmark-title` (or set it to `""`) to skip the
@@ -225,7 +225,7 @@ DM conversation) on the bot token — only when `dm-user-email` is set.
     env:   prod
     text:  ":rotating_light: prod deploy failed — <...|run>"
     dm-user-email: oncall@example.org
-    slack-token: ${{ secrets.SLACK_APP_OATH_TOKEN }}
+    doppler-identity-id: ${{ vars.SLACK_NOTIFY_DOPPLER_IDENTITY_ID }}
 ```
 
 ## DM-only mode
@@ -258,7 +258,7 @@ the run).
     dm-only: "true"
     dm-user-email: dispatcher@example.org
     text:  ":x: Your dispatched run failed — <...|run>"
-    slack-token: ${{ secrets.SLACK_APP_OATH_TOKEN }}
+    doppler-identity-id: ${{ vars.SLACK_NOTIFY_DOPPLER_IDENTITY_ID }}
 ```
 
 ## Thread-reply pattern
@@ -277,7 +277,7 @@ summary in-channel and the full content as a thread reply:
     thread-reply-text: |
       *Changes in v1.2.3+5*
       ${{ steps.notes.outputs.entries_block }}
-    slack-token: ${{ secrets.SLACK_APP_OATH_TOKEN }}
+    doppler-identity-id: ${{ vars.SLACK_NOTIFY_DOPPLER_IDENTITY_ID }}
 ```
 
 When `thread-reply-text` is non-empty, the action makes one additional

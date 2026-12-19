@@ -868,14 +868,17 @@ jobs:
     # check keeps the ruleset untouched.
     name: notify-failure
     # End-to-end readiness for the notify-failure composite: unit tests, the
-    # jobs-API grant, and a real invocation of the action itself against a
-    # fixture routing file with a deliberately invalid Slack token. The last
-    # of those is what proves — in CI — that the composite resolves, that its
+    # jobs-API grant, a real read of the Slack bot token through this
+    # repository's Doppler identity, and a real invocation of the action
+    # itself against a fixture routing file with a deliberately unknown
+    # Doppler identity. The last of those proves, in CI, that the composite
+    # resolves, that its
     # pinned nested slack-notify reference resolves, and that the
     # continue-on-error / $GITHUB_OUTPUT / ::error:: annotation plumbing works.
     # Nothing is ever posted to Slack.
     runs-on: ubuntu-latest
     permissions:
+      id-token: write
       contents: read
       actions: read
     steps:
@@ -939,10 +942,11 @@ jobs:
         id: notify
         uses: ./.github/actions/notify-failure
         with:
-          # Deliberately invalid: Slack answers `invalid_auth`, the post step
-          # fails, continue-on-error absorbs it, and the status step must
-          # report `soft-failed` and emit the assertion-D annotation.
-          slack-token: xoxb-readiness-fixture-invalid-token
+          # Deliberately unknown: Doppler refuses the OIDC exchange, the
+          # token step fails, continue-on-error absorbs it, the post is
+          # skipped, and the status step must report `soft-failed` and emit
+          # the assertion-D annotation.
+          doppler-identity-id: 00000000-0000-0000-0000-000000000000
           routing-file: .github/actions/notify-failure/readiness-slack-channels.yml
       - name: Assert the soft-fail path reported itself
         env:
@@ -954,6 +958,23 @@ jobs:
             exit 1
           fi
           echo "notify-failure readiness OK: composite ran end-to-end and soft-failed as designed."
+      # Implements: HHT-OPS-one-source-of-truth-per-secret-value/E
+      #   The real read path: this repository's identity reads the bot token
+      #   from Doppler. Nothing is posted; the step asserts a token came back.
+      - name: Read the Slack bot token through this repository's identity
+        env:
+          DOPPLER_IDENTITY_ID: ${{ vars.SLACK_NOTIFY_DOPPLER_IDENTITY_ID }}
+          SLACK_TOKEN_INPUT: ""
+        run: |
+          set -euo pipefail
+          out="$(mktemp)"
+          GITHUB_OUTPUT="$out" .github/actions/slack-notify/resolve-token.sh
+          if ! grep -q '^token=xox' "$out"; then
+            echo "::error::the identity returned no Slack bot token"
+            exit 1
+          fi
+          rm -f "$out"
+          echo "The Slack bot token resolves through Doppler."
       - name: Exercise the `ok` branch of the status step
         # The invocation above can only ever produce `soft-failed`, so the
         # `ok` branch is otherwise never run: a status step that never
@@ -1265,10 +1286,11 @@ jobs:
     if: ${{ !cancelled() && contains(needs.*.result, 'failure') && github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
     permissions:
+      id-token: write
       contents: read
       actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - uses: Cure-HHT/hht_workflows/.github/actions/notify-failure@4a7ad15496d2368acd0da1a3d6dd44b8a645ea5b  # v1.9.0
+      - uses: Cure-HHT/hht_workflows/.github/actions/notify-failure@76001cacd71e7b269cee66ec53369089adbd4065  # v3.3.0
         with:
-          slack-token: ${{ secrets.SLACK_APP_OATH_TOKEN }}
+          doppler-identity-id: ${{ vars.SLACK_NOTIFY_DOPPLER_IDENTITY_ID }}
