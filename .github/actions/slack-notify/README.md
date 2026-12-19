@@ -7,8 +7,8 @@ and posts a `chat.postMessage` to each.
 ## Why this exists
 
 Replaces the `secrets.SLACK_CHANNEL_DEVOPS`-by-channel-ID pattern across
-Cure-HHT CI workflows with name-based routing. One bot token
-(`SLACK_APP_OATH_TOKEN`) and one routing file per repo replaces N
+Cure-HHT CI workflows with name-based routing. One bot token, read from
+Doppler, and one routing file per repo replaces N
 hardcoded channel-ID secrets, and channel re-points stop requiring a
 secret rotation.
 
@@ -38,7 +38,8 @@ secret rotation.
 | `text`         | yes      | —                                | Slack mrkdwn body. When `blocks` is also supplied, this becomes the notification fallback / accessibility text.               |
 | `blocks`       | no       | `""`                             | Optional Slack Block Kit `blocks` JSON string. When present, controls in-channel rendering; `text` is kept as the fallback.   |
 | `bookmark-title` | no     | `""`                             | When non-empty, maintain a channel bookmark with this exact title pointing at the just-posted message. The title is the dedup key: an existing bookmark with the same title is edited; otherwise a new one is added. Opt-in (no auto-on). See [Channel bookmark](#channel-bookmark). |
-| `slack-token`  | yes      | —                                | Bot OAuth token (`xoxb-...`).                                                                                                 |
+| `doppler-identity-id` | yes, unless `slack-token` is given | `""` | Doppler OIDC identity that reads the Slack bot token from its one Doppler home, `alert-router/prd`. Pass `${{ vars.SLACK_NOTIFY_DOPPLER_IDENTITY_ID }}`. The calling job must grant `id-token: write`. See [Slack credential](#slack-credential). |
+| `slack-token`  | no       | `""`                             | Deprecated. A bot OAuth token (`xoxb-...`); when non-empty it takes precedence over `doppler-identity-id`. |
 | `routing-file` | no       | `.github/slack-channels.yml`     | Path relative to caller's workspace.                                                                                          |
 | `dm-user-email` | no      | `""`                             | Optional email of a Slack workspace user who also receives the message as a DM after the channel posts. Failures are soft (warning only). See [DM copy](#dm-copy). |
 | `dm-only`      | no       | `"false"`                        | When `"true"`, skip channel resolution/posting entirely and send ONLY the DM. `dm-user-email` becomes required (empty is a hard error); `event`/`env` are ignored. See [DM-only mode](#dm-only-mode). |
@@ -293,3 +294,17 @@ Consumers **SHA-pin** this action like every other action in the repo
 tag is a version label that lets a pinned SHA be mapped to a release
 (Dependabot, the drift check). See the top-level `README.md` →
 "Pinning & versioning" for the full policy.
+
+## Slack credential
+
+The action reads the Slack bot token at job time. It mints a GitHub OIDC
+token, exchanges it for a short-lived Doppler token of the identity named by
+`doppler-identity-id`, and reads `SLACK_BOT_TOKEN` from `alert-router/prd`.
+That config is the token's only home; no GitHub secret holds it. hht_admin's
+Terraform creates the identity and writes its id to each repository as the
+variable `SLACK_NOTIFY_DOPPLER_IDENTITY_ID`.
+
+The calling job must grant `id-token: write`. For a reusable workflow, the
+calling job grants it too, because a called workflow cannot hold more
+permissions than its caller. A missing grant, a refused exchange or an empty
+token fails the action with a named `::error::`.
