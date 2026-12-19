@@ -23,7 +23,7 @@ steps:
         :rocket: *Released* `${{ steps.notes.outputs.version }}` to `${{ inputs.deploy-env }}`
       thread-reply-text: |
         ${{ steps.notes.outputs.entries_block }}
-      slack-token: ${{ secrets.SLACK_APP_OATH_TOKEN }}
+      doppler-identity-id: ${{ vars.SLACK_NOTIFY_DOPPLER_IDENTITY_ID }}
 ```
 
 ## Outputs

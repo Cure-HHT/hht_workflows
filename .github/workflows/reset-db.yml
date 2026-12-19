@@ -41,10 +41,6 @@ on:
         description: "The target environment's name typed again"
         required: true
         type: string
-    secrets:
-      SLACK_APP_OATH_TOKEN:
-        description: "Slack bot token for reset-outcome notifications"
-        required: false
 
 permissions:
   contents: read
@@ -89,15 +85,15 @@ jobs:
           echo "Confirmed destructive reset of '${TARGET_ENV}'."
 
       # A reset is operator-triggered on a non-production environment and the
-      # operator is watching the run, so a missing token warns and the reset
-      # continues with its Slack steps skipped.
-      - name: Warn when no Slack token is configured
+      # operator is watching the run, so a missing Slack identity warns and
+      # the reset continues with its Slack steps skipped.
+      - name: Warn when no Slack identity is configured
         env:
-          SLACK_APP_OATH_TOKEN: ${{ secrets.SLACK_APP_OATH_TOKEN }}
+          SLACK_NOTIFY_DOPPLER_IDENTITY_ID: ${{ vars.SLACK_NOTIFY_DOPPLER_IDENTITY_ID }}
         run: |
           set -euo pipefail
-          if [ -z "${SLACK_APP_OATH_TOKEN}" ]; then
-            echo "::warning::The SLACK_APP_OATH_TOKEN secret is missing; this reset will not be announced in Slack."
+          if [ -z "${SLACK_NOTIFY_DOPPLER_IDENTITY_ID}" ]; then
+            echo "::warning::The caller's SLACK_NOTIFY_DOPPLER_IDENTITY_ID variable is missing; this reset will not be announced in Slack."
           fi
 
       - name: Check out the caller
@@ -190,9 +186,9 @@ jobs:
       DOPPLER_RUNTIME_AUDIENCE: ${{ needs.resolve.outputs.doppler_audience }}
       RESET_JOB_SERVICE_ACCOUNT: ${{ vars.RESET_JOB_SERVICE_ACCOUNT }}
       RESET_JOB_NAME: db-reset
-      # Without the Slack token the notify steps are skipped; the resolve job
-      # has already warned the operator.
-      SLACK_CONFIGURED: ${{ secrets.SLACK_APP_OATH_TOKEN != '' }}
+      # Without the Slack identity the notify steps are skipped; the resolve
+      # job has already warned the operator.
+      SLACK_CONFIGURED: ${{ vars.SLACK_NOTIFY_DOPPLER_IDENTITY_ID != '' }}
     steps:
       # Implements: HHT-OPS-identity-over-keys/F
       #   The job authenticates to Doppler with the environment's runtime
@@ -341,11 +337,11 @@ jobs:
 
       - name: Notify Slack on reset success
         if: success() && env.SLACK_CONFIGURED == 'true'
-        uses: Cure-HHT/hht_workflows/.github/actions/slack-notify@09b4546c25125787630074f84bde5c7e877ae078  # v1.17.0
+        uses: Cure-HHT/hht_workflows/.github/actions/slack-notify@76001cacd71e7b269cee66ec53369089adbd4065  # v3.3.0
         with:
           event: reset-success
           env: ${{ inputs.target-env }}
-          slack-token: ${{ secrets.SLACK_APP_OATH_TOKEN }}
+          doppler-identity-id: ${{ vars.SLACK_NOTIFY_DOPPLER_IDENTITY_ID }}
           text: ":broom: DB reset of ${{ needs.resolve.outputs.sponsor_id }} / ${{ inputs.target-env }} succeeded (${{ github.actor }})"
           blocks: |
             [
@@ -360,11 +356,11 @@ jobs:
       - name: Notify Slack on reset failure
         if: failure() && env.SLACK_CONFIGURED == 'true'
         continue-on-error: true
-        uses: Cure-HHT/hht_workflows/.github/actions/slack-notify@09b4546c25125787630074f84bde5c7e877ae078  # v1.17.0
+        uses: Cure-HHT/hht_workflows/.github/actions/slack-notify@76001cacd71e7b269cee66ec53369089adbd4065  # v3.3.0
         with:
           event: reset-failure
           env: ${{ inputs.target-env }}
-          slack-token: ${{ secrets.SLACK_APP_OATH_TOKEN }}
+          doppler-identity-id: ${{ vars.SLACK_NOTIFY_DOPPLER_IDENTITY_ID }}
           text: |
             :rotating_light: *DB reset failed*: `${{ needs.resolve.outputs.sponsor_id }} / ${{ inputs.target-env }}`
 

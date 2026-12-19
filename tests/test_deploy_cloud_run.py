@@ -431,20 +431,20 @@ def test_every_remote_action_is_pinned_by_commit():
         assert re.fullmatch(r"[0-9a-f]{40}", ref), ln.strip()
 
 
-def _slack_check(token):
-    env = {**os.environ, "SLACK_APP_OATH_TOKEN": token}
-    return subprocess.run(["bash", "-c", _run_body(TEXT, "Require the Slack token")], env=env, capture_output=True, text=True)
+def _slack_check(identity):
+    env = {**os.environ, "SLACK_NOTIFY_DOPPLER_IDENTITY_ID": identity}
+    return subprocess.run(["bash", "-c", _run_body(TEXT, "Require the Slack identity")], env=env, capture_output=True, text=True)
 
 
-def test_missing_slack_token_refuses():
+def test_missing_slack_identity_refuses():
     r = _slack_check("")
     assert r.returncode == 1
     assert "::error::" in r.stdout
-    assert "SLACK_APP_OATH_TOKEN" in r.stdout
+    assert "SLACK_NOTIFY_DOPPLER_IDENTITY_ID" in r.stdout
 
 
-def test_present_slack_token_passes():
-    r = _slack_check("xoxb-example")
+def test_present_slack_identity_passes():
+    r = _slack_check("identity-uuid")
     assert r.returncode == 0, r.stdout + r.stderr
 
 
@@ -454,9 +454,10 @@ def test_slack_token_is_checked_before_anything_else():
     first_jobs = [name for name, job in DOC["jobs"].items() if "needs" not in job]
     assert first_jobs == ["resolve"]
     first_step = DOC["jobs"]["resolve"]["steps"][0]
-    assert first_step["name"] == "Require the Slack token"
-    assert first_step["env"]["SLACK_APP_OATH_TOKEN"] == "${{ secrets.SLACK_APP_OATH_TOKEN }}"
-    assert DOC[True]["workflow_call"]["secrets"]["SLACK_APP_OATH_TOKEN"]["required"] is True
+    assert first_step["name"] == "Require the Slack identity"
+    assert first_step["env"]["SLACK_NOTIFY_DOPPLER_IDENTITY_ID"] == "${{ vars.SLACK_NOTIFY_DOPPLER_IDENTITY_ID }}"
+    assert "secrets" not in DOC[True]["workflow_call"]
+    assert "SLACK_APP_OATH_TOKEN" not in TEXT
 
 
 def test_slack_notifications_are_not_gated_on_the_token():

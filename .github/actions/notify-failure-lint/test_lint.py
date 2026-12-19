@@ -29,12 +29,24 @@ jobs:
     permissions:
       contents: read
       actions: read
+      id-token: write
     steps:
       - uses: actions/checkout@abc123
       - uses: Cure-HHT/hht_workflows/.github/actions/notify-failure@1111111111111111111111111111111111111111
         with:
-          slack-token: x
+          doppler-identity-id: ${{ vars.SLACK_NOTIFY_DOPPLER_IDENTITY_ID }}
 """ % CANONICAL_IF
+
+
+def _rule_a_and_c(name, src):
+    """Violations other than rule S, for tests that exercise rules A and C
+    with snippets that do not configure a Slack credential."""
+    return [v for v in lint.check(name, src) if not _is_rule_s(v)]
+
+
+def _is_rule_s(violation):
+    return any(marker in violation for marker in (
+        "passes slack-token", "without doppler-identity-id", "id-token: write"))
 
 
 def test_good_workflow_passes():
@@ -101,7 +113,7 @@ def test_wrong_if_guard_is_rejected():
 
 def test_guard_that_counts_a_timed_out_job_passes():
     src = GOOD.replace(CANONICAL_IF, TIMEOUT_IF)
-    assert lint.check("x.yml", src) == []
+    assert _rule_a_and_c("x.yml", src) == []
 
 
 @pytest.mark.parametrize("guard", [
@@ -155,7 +167,7 @@ jobs:
         if: failure()
         uses: Cure-HHT/hht_workflows/.github/actions/slack-notify@abc
 """
-    assert lint.check("m.yml", src) == []
+    assert _rule_a_and_c("m.yml", src) == []
 
 
 def test_marker_without_a_guarded_post_is_rejected():
@@ -346,7 +358,7 @@ jobs:
       - if: failure()
         uses: Cure-HHT/hht_workflows/.github/actions/slack-notify@abc
 """
-    assert lint.check("alert.yml", src) == []
+    assert _rule_a_and_c("alert.yml", src) == []
 
 
 def test_unrelated_input_next_to_the_workflow_name_is_not_an_enumeration():
@@ -367,7 +379,7 @@ jobs:
       - if: failure()
         uses: Cure-HHT/hht_workflows/.github/actions/slack-notify@abc
 """
-    assert lint.check("alert.yml", src) == []
+    assert _rule_a_and_c("alert.yml", src) == []
 
 
 def test_reading_an_unrelated_file_next_to_the_workflow_name_is_not_an_enumeration():
@@ -389,7 +401,7 @@ jobs:
       - if: failure()
         uses: Cure-HHT/hht_workflows/.github/actions/slack-notify@abc
 """
-    assert lint.check("alert.yml", src) == []
+    assert _rule_a_and_c("alert.yml", src) == []
 
 
 def test_enumeration_in_an_if_expression_is_rejected():
@@ -442,7 +454,7 @@ jobs:
       - if: inputs.enabled && contains(github.event.workflow_run.name, 'nightly')
         uses: Cure-HHT/hht_workflows/.github/actions/slack-notify@abc
 """
-    assert lint.check("alert.yml", src) == []
+    assert _rule_a_and_c("alert.yml", src) == []
 
 
 def test_enumeration_lookup_needs_a_slack_step_in_the_same_job():
@@ -475,7 +487,7 @@ def test_missing_notify_action_step_is_rejected():
     src = GOOD.replace(
         "      - uses: Cure-HHT/hht_workflows/.github/actions/notify-failure"
         "@1111111111111111111111111111111111111111\n"
-        "        with:\n          slack-token: x\n",
+        "        with:\n          doppler-identity-id: ${{ vars.SLACK_NOTIFY_DOPPLER_IDENTITY_ID }}\n",
         "      - run: echo nothing\n")
     assert "notify-failure@" not in src
     assert any("does not use the notify-failure action" in v
@@ -552,7 +564,7 @@ jobs:
 
 def test_permissions_read_all_is_rejected():
     # Both READMEs promise the canonical explicit form only.
-    src = GOOD.replace("    permissions:\n      contents: read\n      actions: read\n",
+    src = GOOD.replace("    permissions:\n      contents: read\n      actions: read\n      id-token: write\n",
                        "    permissions: read-all\n")
     assert any("actions: read" in v for v in lint.check("x.yml", src))
 
@@ -590,9 +602,11 @@ def test_main_enumerates_exemptions_on_success(tmp_path, capsys, monkeypatch):
     (tmp_path / "m.yml").write_text(
         "# notify-failure: semantic-exempt - posts its own failure summary\n"
         "name: Maint\non:\n  schedule:\n    - cron: '0 9 1 * *'\n"
-        "jobs:\n  a:\n    runs-on: ubuntu-latest\n    steps:\n"
+        "jobs:\n  a:\n    runs-on: ubuntu-latest\n"
+        "    permissions:\n      id-token: write\n    steps:\n"
         "      - if: failure()\n"
-        "        uses: Cure-HHT/hht_workflows/.github/actions/slack-notify@abc\n",
+        "        uses: Cure-HHT/hht_workflows/.github/actions/slack-notify@abc\n"
+        "        with:\n          doppler-identity-id: x\n",
         encoding="utf-8")
     monkeypatch.setenv("INPUT_WORKFLOWS_DIR", str(tmp_path))
     assert lint.main() == 0
@@ -606,3 +620,67 @@ def test_main_fails_on_a_directory_with_no_workflows(tmp_path, capsys, monkeypat
     monkeypatch.setenv("INPUT_WORKFLOWS_DIR", str(tmp_path))
     assert lint.main() == 1
     assert "no .yml/.yaml workflow files found" in capsys.readouterr().out
+
+
+# Verifies: HHT-OPS-one-source-of-truth-per-secret-value/B
+#   Rule S: every Slack post reads the bot token from Doppler.
+def test_slack_token_input_is_rejected():
+    src = GOOD.replace(
+        "doppler-identity-id: ${{ vars.SLACK_NOTIFY_DOPPLER_IDENTITY_ID }}",
+        "slack-token: ${{ secrets.SLACK_APP_OATH_TOKEN }}")
+    violations = lint.check("x.yml", src)
+    assert any("passes slack-token" in v for v in violations)
+    assert any("without doppler-identity-id" in v for v in violations)
+
+
+def test_missing_id_token_grant_is_rejected():
+    src = GOOD.replace("      id-token: write\n", "")
+    assert any("id-token: write" in v for v in lint.check("x.yml", src))
+
+
+def test_workflow_level_id_token_grant_counts_when_the_job_sets_none():
+    src = """
+on: workflow_call
+permissions:
+  id-token: write
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: Cure-HHT/hht_workflows/.github/actions/slack-notify@1111111111111111111111111111111111111111
+        with:
+          doppler-identity-id: ${{ vars.SLACK_NOTIFY_DOPPLER_IDENTITY_ID }}
+"""
+    assert lint.check("x.yml", src) == []
+
+
+def test_job_permissions_replace_the_workflow_grant():
+    src = """
+on: workflow_call
+permissions:
+  id-token: write
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: Cure-HHT/hht_workflows/.github/actions/slack-notify@1111111111111111111111111111111111111111
+        with:
+          doppler-identity-id: ${{ vars.SLACK_NOTIFY_DOPPLER_IDENTITY_ID }}
+"""
+    assert any("id-token: write" in v for v in lint.check("x.yml", src))
+
+
+def test_local_action_path_is_checked_too():
+    src = """
+on: workflow_call
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: ./.github/actions/slack-notify
+        with:
+          slack-token: x
+"""
+    assert any("passes slack-token" in v for v in lint.check("x.yml", src))

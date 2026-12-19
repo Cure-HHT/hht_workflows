@@ -68,6 +68,7 @@ each action's README for usage):
 | Action | Purpose |
 | --- | --- |
 | [`slack-notify`](.github/actions/slack-notify/) | Resolves channel routing from caller's `slack-channels.yml` and posts via Slack `chat.postMessage`; optionally DMs a user resolved by email (`dm-user-email`) |
+| [`slack-bot-token`](.github/actions/slack-bot-token/) | Reads the Slack bot token from its one Doppler home through the caller's OIDC identity and exposes it as a masked output, for a tool that needs the token itself (such as a Terraform variable) |
 | [`email-notify`](.github/actions/email-notify/) | Send an email via the Gmail API as the org sending identity using WIF + domain-wide delegation — no static keys, no SMTP |
 | [`previous-run-conclusion`](.github/actions/previous-run-conclusion/) | Report the previous completed run's conclusion for the current workflow/branch, so alert workflows can post green "recovered" messages after red runs |
 | [`release-notes-publish`](.github/actions/release-notes-publish/) | Slice the current version's section from `RELEASE_NOTES.md` + pending fragments and emit as step outputs for downstream Slack/release tooling |
@@ -369,8 +370,9 @@ deploy to that environment is refused.
 
 The workflow declares no concurrency group and no dispatch trigger: the caller
 serialises per environment and owns the dispatch form. The
-`SLACK_APP_OATH_TOKEN` secret is required: without it the deploy refuses
-before anything is built or deployed. Deploy-outcome Slack
+caller's `SLACK_NOTIFY_DOPPLER_IDENTITY_ID` variable is required: without it
+the deploy refuses before anything is built or deployed. The deploy reads the
+Slack bot token from Doppler through that identity. Deploy-outcome Slack
 posts route through the caller's `.github/slack-channels.yml`; the uat/prod
 email is sent only when the caller passes `representative-email`,
 `notification-sender` and `notification-service-account`.
@@ -386,8 +388,6 @@ jobs:
     with:
       target-env: dev
       image_path: ${{ needs.build.outputs.portal_image_ref }}
-    secrets:
-      SLACK_APP_OATH_TOKEN: ${{ secrets.SLACK_APP_OATH_TOKEN }}
 ```
 
 ## Sponsor database reset and archives
@@ -407,8 +407,8 @@ records the run the caller names:
   `deployment/docker/db-reset-job` and runs in-VPC under the environment's
   Doppler runtime identity. `RESET_JOB_SERVICE_ACCOUNT` (environment variable)
   optionally names the account the job runs as.
-  Without the `SLACK_APP_OATH_TOKEN` secret the reset warns and runs without
-  its Slack posts.
+  Without the caller's `SLACK_NOTIFY_DOPPLER_IDENTITY_ID` variable the reset
+  warns and runs without its Slack posts.
 - [`.github/workflows/archive-deployment-logs.yml`](.github/workflows/archive-deployment-logs.yml)
   archives one run's log and a deployment record; the caller states the
   operation (`deploy`, `hotfix-deploy` or `manual`).
