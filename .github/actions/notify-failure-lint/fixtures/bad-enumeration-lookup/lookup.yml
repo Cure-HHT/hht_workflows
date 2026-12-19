@@ -10,6 +10,8 @@ on:
 jobs:
   announce:
     runs-on: ubuntu-latest
+    permissions:
+      id-token: write
     steps:
       - uses: actions/checkout@1111111111111111111111111111111111111111
       - name: Is this one of the workflows we watch?
@@ -19,4 +21,4 @@ jobs:
         uses: Cure-HHT/hht_workflows/.github/actions/slack-notify@1111111111111111111111111111111111111111
         with:
           event: workflow-failure
-          slack-token: fixture
+          doppler-identity-id: ${{ vars.SLACK_NOTIFY_DOPPLER_IDENTITY_ID }}
