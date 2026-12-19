@@ -1,0 +1,32 @@
+name: Slack bot token
+description: >
+  Read the Slack bot token from its one Doppler home, alert-router/prd,
+  through the caller's Doppler OIDC identity, and expose it as the masked
+  output `token`. For a job that hands the token to a tool, such as a
+  Terraform variable. A job that posts to Slack uses slack-notify, which
+  reads the token itself. The calling job must grant `id-token: write`.
+
+inputs:
+  doppler-identity-id:
+    description: >
+      Doppler OIDC identity that may read the token. Pass the repository
+      variable SLACK_NOTIFY_DOPPLER_IDENTITY_ID.
+    required: true
+
+outputs:
+  token:
+    description: The Slack bot token, masked in the log.
+    value: ${{ steps.token.outputs.token }}
+
+runs:
+  using: composite
+  steps:
+    # Implements: HHT-OPS-one-source-of-truth-per-secret-value/B+E
+    #   slack-notify's resolver, from this action's checkout of the same commit.
+    - name: Read the Slack bot token from Doppler
+      id: token
+      shell: bash
+      env:
+        SLACK_TOKEN_INPUT: ""
+        DOPPLER_IDENTITY_ID: ${{ inputs.doppler-identity-id }}
+      run: '"$GITHUB_ACTION_PATH/../slack-notify/resolve-token.sh"'
