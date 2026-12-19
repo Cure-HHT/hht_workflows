@@ -21,8 +21,19 @@ description: 'Announce the current workflow run failure to the operations channe
 
 inputs:
   slack-token:
-    description: Slack bot OAuth token (xoxb-...).
-    required: true
+    description: >
+      Slack bot OAuth token (xoxb-...). Deprecated: pass doppler-identity-id
+      instead. When non-empty, it takes precedence over doppler-identity-id.
+    required: false
+    default: ""
+  doppler-identity-id:
+    description: >
+      Doppler OIDC identity that reads the Slack bot token from its one
+      Doppler home. Pass the repository variable
+      SLACK_NOTIFY_DOPPLER_IDENTITY_ID. The calling job must grant
+      `id-token: write`.
+    required: false
+    default: ""
   event:
     description: >
       Routing key looked up in the caller's slack-channels.yml. The default
@@ -86,8 +97,21 @@ runs:
 
     # Soft-failed by design: a Slack outage must not repaint an otherwise
     # green run. The status step below makes that soft failure visible.
+    # Implements: HHT-OPS-one-source-of-truth-per-secret-value/B+E
+    #   slack-notify's own resolver, from this action's checkout of the same
+    #   commit. A failure here skips the post, and the status step reports it.
+    - name: Resolve the Slack bot token
+      id: token
+      continue-on-error: true
+      shell: bash
+      env:
+        SLACK_TOKEN_INPUT: ${{ inputs.slack-token }}
+        DOPPLER_IDENTITY_ID: ${{ inputs.doppler-identity-id }}
+      run: '"$GITHUB_ACTION_PATH/../slack-notify/resolve-token.sh"'
+
     - name: Post failure notification
       id: post
+      if: steps.token.outcome == 'success'
       continue-on-error: true
       uses: Cure-HHT/hht_workflows/.github/actions/slack-notify@19c240bef771d9180776416d125719e2d72c8725  # v1.11.0
       with:
@@ -99,7 +123,7 @@ runs:
         event: ${{ inputs.event }}
         env: ${{ inputs.env }}
         text: ${{ steps.ctx.outputs.text }}
-        slack-token: ${{ inputs.slack-token }}
+        slack-token: ${{ steps.token.outputs.token }}
         routing-file: ${{ inputs.routing-file }}
         dm-user-email: ${{ steps.ctx.outputs.dm-email }}
 

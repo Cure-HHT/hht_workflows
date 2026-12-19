@@ -230,11 +230,12 @@ looking at the result.
     permissions:
       contents: read
       actions: read
+      id-token: write
     steps:
       - uses: actions/checkout@v7
       - uses: Cure-HHT/hht_workflows/.github/actions/notify-failure@<commit-sha>  # SHA-pin; see "Pinning & versioning"
         with:
-          slack-token: ${{ secrets.SLACK_BOT_TOKEN }}
+          doppler-identity-id: ${{ vars.SLACK_NOTIFY_DOPPLER_IDENTITY_ID }}
 ```
 
 ### `notify-failure-lint`

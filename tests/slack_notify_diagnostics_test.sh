@@ -9,7 +9,7 @@ cd "$(dirname "$0")/.."
 script="$(python3 -c '
 import yaml
 a = yaml.safe_load(open(".github/actions/slack-notify/action.yml"))
-print(a["runs"]["steps"][0]["run"])')"
+print(next(s for s in a["runs"]["steps"] if s.get("id") == "post")["run"])')"
 
 tmp="$(mktemp -d)"; trap 'rm -rf "$tmp"' EXIT
 

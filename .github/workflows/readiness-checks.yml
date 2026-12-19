@@ -886,12 +886,12 @@ jobs:
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: ${{ steps.versions.outputs.PYTHON_VERSION }}
-      - name: Unit-test the context derivation
+      - name: Unit-test the context derivation and the token resolver
         run: |
           set -euo pipefail
           python3 -m pip install --user pytest
-          cd .github/actions/notify-failure
-          python3 -m pytest -q
+          (cd .github/actions/notify-failure && python3 -m pytest -q)
+          (cd .github/actions/slack-notify && python3 -m pytest -q)
       - name: Verify the action reads its own run's jobs
         env:
           GH_TOKEN: ${{ github.token }}
