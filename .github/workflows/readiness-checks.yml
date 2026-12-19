@@ -962,19 +962,19 @@ jobs:
       #   The real read path: this repository's identity reads the bot token
       #   from Doppler. Nothing is posted; the step asserts a token came back.
       - name: Read the Slack bot token through this repository's identity
+        id: slack-token
+        uses: ./.github/actions/slack-bot-token
+        with:
+          doppler-identity-id: ${{ vars.SLACK_NOTIFY_DOPPLER_IDENTITY_ID }}
+      - name: Assert a bot token came back
         env:
-          DOPPLER_IDENTITY_ID: ${{ vars.SLACK_NOTIFY_DOPPLER_IDENTITY_ID }}
-          SLACK_TOKEN_INPUT: ""
+          TOKEN: ${{ steps.slack-token.outputs.token }}
         run: |
           set -euo pipefail
-          out="$(mktemp)"
-          GITHUB_OUTPUT="$out" .github/actions/slack-notify/resolve-token.sh
-          if ! grep -q '^token=xox' "$out"; then
-            echo "::error::the identity returned no Slack bot token"
-            exit 1
-          fi
-          rm -f "$out"
-          echo "The Slack bot token resolves through Doppler."
+          case "$TOKEN" in
+            xoxb-*) echo "The Slack bot token resolves through Doppler." ;;
+            *) echo "::error::slack-bot-token returned no bot token"; exit 1 ;;
+          esac
       - name: Exercise the `ok` branch of the status step
         # The invocation above can only ever produce `soft-failed`, so the
         # `ok` branch is otherwise never run: a status step that never

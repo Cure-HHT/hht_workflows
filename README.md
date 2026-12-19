@@ -68,6 +68,7 @@ each action's README for usage):
 | Action | Purpose |
 | --- | --- |
 | [`slack-notify`](.github/actions/slack-notify/) | Resolves channel routing from caller's `slack-channels.yml` and posts via Slack `chat.postMessage`; optionally DMs a user resolved by email (`dm-user-email`) |
+| [`slack-bot-token`](.github/actions/slack-bot-token/) | Reads the Slack bot token from its one Doppler home through the caller's OIDC identity and exposes it as a masked output, for a tool that needs the token itself (such as a Terraform variable) |
 | [`email-notify`](.github/actions/email-notify/) | Send an email via the Gmail API as the org sending identity using WIF + domain-wide delegation — no static keys, no SMTP |
 | [`previous-run-conclusion`](.github/actions/previous-run-conclusion/) | Report the previous completed run's conclusion for the current workflow/branch, so alert workflows can post green "recovered" messages after red runs |
 | [`release-notes-publish`](.github/actions/release-notes-publish/) | Slice the current version's section from `RELEASE_NOTES.md` + pending fragments and emit as step outputs for downstream Slack/release tooling |
