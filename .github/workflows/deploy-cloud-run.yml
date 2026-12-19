@@ -114,10 +114,6 @@ on:
         required: false
         type: string
         default: ""
-    secrets:
-      SLACK_APP_OATH_TOKEN:
-        description: "Slack bot token for deploy-outcome notifications"
-        required: true
 
 permissions:
   contents: read
@@ -143,16 +139,17 @@ jobs:
       gcp_project_number: ${{ steps.identity.outputs.gcp_project_number }}
       gcp_sa_email: ${{ steps.identity.outputs.gcp_sa_email }}
     steps:
-      # A deploy always announces its outcome, so a missing token refuses here,
-      # before anything is built or deployed, rather than after a revision is
-      # already serving.
-      - name: Require the Slack token
+      # A deploy always announces its outcome, so a caller without the Slack
+      # identity refuses here, before anything is built or deployed, rather
+      # than after a revision is already serving. The notify steps read the
+      # bot token from Doppler through this identity.
+      - name: Require the Slack identity
         env:
-          SLACK_APP_OATH_TOKEN: ${{ secrets.SLACK_APP_OATH_TOKEN }}
+          SLACK_NOTIFY_DOPPLER_IDENTITY_ID: ${{ vars.SLACK_NOTIFY_DOPPLER_IDENTITY_ID }}
         run: |
           set -euo pipefail
-          if [ -z "${SLACK_APP_OATH_TOKEN}" ]; then
-            echo "::error::The SLACK_APP_OATH_TOKEN secret is missing; a deploy must be able to announce its outcome."
+          if [ -z "${SLACK_NOTIFY_DOPPLER_IDENTITY_ID}" ]; then
+            echo "::error::The caller's SLACK_NOTIFY_DOPPLER_IDENTITY_ID variable is missing; a deploy must be able to announce its outcome."
             exit 1
           fi
 
@@ -897,12 +894,12 @@ jobs:
       # routed channel.
       - name: Notify Slack on deploy success
         if: success()
-        uses: Cure-HHT/hht_workflows/.github/actions/slack-notify@09b4546c25125787630074f84bde5c7e877ae078  # v1.17.0
+        uses: Cure-HHT/hht_workflows/.github/actions/slack-notify@76001cacd71e7b269cee66ec53369089adbd4065  # v3.3.0
         with:
           event: deploy-success
           env: ${{ inputs.target-env }}
           bookmark-title: "Cloud Run live versions (${{ needs.resolve.outputs.sponsor_id }} / ${{ inputs.target-env }})"
-          slack-token: ${{ secrets.SLACK_APP_OATH_TOKEN }}
+          doppler-identity-id: ${{ vars.SLACK_NOTIFY_DOPPLER_IDENTITY_ID }}
           text: "Cloud Run deploy to ${{ needs.resolve.outputs.sponsor_id }} / ${{ steps.gather.outputs.env_upper }} succeeded (${{ github.actor }})"
           blocks: |
             [
@@ -922,11 +919,11 @@ jobs:
       - name: Notify Slack on deploy failure
         if: failure()
         continue-on-error: true
-        uses: Cure-HHT/hht_workflows/.github/actions/slack-notify@09b4546c25125787630074f84bde5c7e877ae078  # v1.17.0
+        uses: Cure-HHT/hht_workflows/.github/actions/slack-notify@76001cacd71e7b269cee66ec53369089adbd4065  # v3.3.0
         with:
           event: deploy-failure
           env: ${{ inputs.target-env }}
-          slack-token: ${{ secrets.SLACK_APP_OATH_TOKEN }}
+          doppler-identity-id: ${{ vars.SLACK_NOTIFY_DOPPLER_IDENTITY_ID }}
           text: |
             :rotating_light: *Cloud Run deploy failed*: `${{ inputs.service-name }}` -> `${{ needs.resolve.outputs.sponsor_id }} / ${{ inputs.target-env }}`
 
@@ -1060,11 +1057,11 @@ jobs:
       - name: Notify Slack on attest failure
         if: failure()
         continue-on-error: true
-        uses: Cure-HHT/hht_workflows/.github/actions/slack-notify@09b4546c25125787630074f84bde5c7e877ae078  # v1.17.0
+        uses: Cure-HHT/hht_workflows/.github/actions/slack-notify@76001cacd71e7b269cee66ec53369089adbd4065  # v3.3.0
         with:
           event: attest-failure
           env: ${{ inputs.target-env }}
-          slack-token: ${{ secrets.SLACK_APP_OATH_TOKEN }}
+          doppler-identity-id: ${{ vars.SLACK_NOTIFY_DOPPLER_IDENTITY_ID }}
           text: |
             :warning: *Sigstore sign/attest failed*: `${{ inputs.service-name }}` -> `${{ needs.resolve.outputs.sponsor_id }} / ${{ inputs.target-env }}`
 

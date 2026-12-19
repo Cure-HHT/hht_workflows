@@ -50,7 +50,7 @@ steps:
     with:
       event: alert-recovered
       text: ":white_check_mark: *Recovered* — previous run failed, this one is green."
-      slack-token: ${{ secrets.SLACK_APP_OATH_TOKEN }}
+      doppler-identity-id: ${{ vars.SLACK_NOTIFY_DOPPLER_IDENTITY_ID }}
 ```
 
 ## Notes

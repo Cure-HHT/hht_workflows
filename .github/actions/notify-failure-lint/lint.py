@@ -19,12 +19,19 @@ C — No workflow may announce failure off a hand-maintained enumeration of
     was built on; the second closes the obvious workaround of moving the
     same list of names out of `on:` and into a text file or an input.
 
+S — Every step that posts to Slack through slack-notify or notify-failure
+    reads the bot token from Doppler: it passes `doppler-identity-id`, passes
+    no `slack-token`, and runs in a job that grants `id-token: write`. A job
+    without that grant cannot mint the OIDC token, and its post fails. This
+    rule applies to every workflow, reusable workflows included.
+
 There is no filename allowlist anywhere in this checker: the covered
 decision comes from the workflow's own triggers and the exemption from a
 marker inside the workflow file, so no hand-maintained list of workflow
 names exists to drift.
 
 Implements: HHT-OPS-failure-notification-routing/E+F
+Implements: HHT-OPS-one-source-of-truth-per-secret-value/B
 Verifies:   HHT-OPS-failure-notification-routing/A+C
 """
 import re
@@ -249,6 +256,48 @@ def _check_no_workflow_enumeration(filename, wf):
     return []
 
 
+_SLACK_ACTIONS = ("actions/slack-notify", "actions/notify-failure")
+
+
+def _grants_id_token(perms):
+    if perms == "write-all":
+        return True
+    return isinstance(perms, dict) and perms.get("id-token") == "write"
+
+
+# Implements: HHT-OPS-one-source-of-truth-per-secret-value/B
+#   Rule S: no Slack post reads a GitHub secret.
+def _check_slack_credential(filename, wf, jobs):
+    violations = []
+    for job_id, job in jobs.items():
+        if not isinstance(job, dict):
+            continue
+        perms = job["permissions"] if "permissions" in job else wf.get("permissions")
+        for step in job.get("steps") or []:
+            if not isinstance(step, dict):
+                continue
+            uses = str(step.get("uses", ""))
+            action = uses.split("@", 1)[0]
+            if not action.endswith(_SLACK_ACTIONS):
+                continue
+            name = action.rsplit("/", 1)[-1]
+            given = step.get("with") or {}
+            if "slack-token" in given:
+                violations.append(
+                    f"{filename}: job '{job_id}' passes slack-token to {name}. "
+                    f"Pass doppler-identity-id: ${{{{ vars.SLACK_NOTIFY_DOPPLER_IDENTITY_ID }}}} "
+                    f"instead; no GitHub secret holds the Slack bot token")
+            if not given.get("doppler-identity-id"):
+                violations.append(
+                    f"{filename}: job '{job_id}' calls {name} without "
+                    f"doppler-identity-id")
+            if not _grants_id_token(perms):
+                violations.append(
+                    f"{filename}: job '{job_id}' calls {name} but does not "
+                    f"grant `permissions: id-token: write`")
+    return violations
+
+
 def check(filename, source):
     """Return a list of violation strings; empty means the workflow conforms."""
     try:
@@ -263,6 +312,7 @@ def check(filename, source):
     jobs = wf.get("jobs") or {}
     if isinstance(jobs, dict):
         violations += _check_no_enumeration_lookup(filename, jobs)
+        violations += _check_slack_credential(filename, wf, jobs)
 
     triggers = _triggers(wf)
     if not any(t in COVERED_TRIGGERS for t in triggers):
