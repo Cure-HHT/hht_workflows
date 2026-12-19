@@ -100,8 +100,19 @@ inputs:
     required: false
     default: ""
   slack-token:
-    description: Slack bot OAuth token (xoxb-...).
-    required: true
+    description: >
+      Slack bot OAuth token (xoxb-...). Deprecated: pass doppler-identity-id
+      instead. When non-empty, it takes precedence over doppler-identity-id.
+    required: false
+    default: ""
+  doppler-identity-id:
+    description: >
+      Doppler OIDC identity that reads the Slack bot token from its one
+      Doppler home. Pass the repository variable
+      SLACK_NOTIFY_DOPPLER_IDENTITY_ID. The calling job must grant
+      `id-token: write`.
+    required: false
+    default: ""
   routing-file:
     description: Path to routing YAML, relative to caller's workspace.
     required: false
@@ -174,6 +185,16 @@ outputs:
 runs:
   using: composite
   steps:
+    # Implements: HHT-OPS-one-source-of-truth-per-secret-value/B+E
+    #   The token is read from Doppler at job time; no GitHub secret holds it.
+    - name: Resolve the Slack bot token
+      id: token
+      shell: bash
+      env:
+        SLACK_TOKEN_INPUT: ${{ inputs.slack-token }}
+        DOPPLER_IDENTITY_ID: ${{ inputs.doppler-identity-id }}
+      run: '"$GITHUB_ACTION_PATH/resolve-token.sh"'
+
     - name: Resolve route, self-join, and post
       id: post
       shell: bash
@@ -183,7 +204,7 @@ runs:
         TEXT: ${{ inputs.text }}
         BLOCKS: ${{ inputs.blocks }}
         BOOKMARK_TITLE: ${{ inputs.bookmark-title }}
-        SLACK_TOKEN: ${{ inputs.slack-token }}
+        SLACK_TOKEN: ${{ steps.token.outputs.token }}
         ROUTING_FILE: ${{ inputs.routing-file }}
         DM_ONLY: ${{ inputs.dm-only }}
       run: |
@@ -573,7 +594,7 @@ runs:
       if: inputs.thread-reply-text != ''
       shell: bash
       env:
-        SLACK_TOKEN: ${{ inputs.slack-token }}
+        SLACK_TOKEN: ${{ steps.token.outputs.token }}
         CHANNEL_IDS: ${{ steps.post.outputs.channel-ids }}
         MESSAGE_TSS: ${{ steps.post.outputs.message-tss }}
         REPLY_TEXT: ${{ inputs.thread-reply-text }}
@@ -624,7 +645,7 @@ runs:
       id: dm
       shell: bash
       env:
-        SLACK_TOKEN: ${{ inputs.slack-token }}
+        SLACK_TOKEN: ${{ steps.token.outputs.token }}
         DM_EMAIL: ${{ inputs.dm-user-email }}
         TEXT: ${{ inputs.text }}
         BLOCKS: ${{ inputs.blocks }}
