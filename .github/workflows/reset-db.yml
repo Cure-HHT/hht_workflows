@@ -337,7 +337,7 @@ jobs:
 
       - name: Notify Slack on reset success
         if: success() && env.SLACK_CONFIGURED == 'true'
-        uses: Cure-HHT/hht_workflows/.github/actions/slack-notify@76001cacd71e7b269cee66ec53369089adbd4065  # v3.3.0
+        uses: Cure-HHT/hht_workflows/.github/actions/slack-notify@ce7c8d6f106ef6dc3042981af975beedf9958b99  # v3.4.0
         with:
           event: reset-success
           env: ${{ inputs.target-env }}
@@ -356,7 +356,7 @@ jobs:
       - name: Notify Slack on reset failure
         if: failure() && env.SLACK_CONFIGURED == 'true'
         continue-on-error: true
-        uses: Cure-HHT/hht_workflows/.github/actions/slack-notify@76001cacd71e7b269cee66ec53369089adbd4065  # v3.3.0
+        uses: Cure-HHT/hht_workflows/.github/actions/slack-notify@ce7c8d6f106ef6dc3042981af975beedf9958b99  # v3.4.0
         with:
           event: reset-failure
           env: ${{ inputs.target-env }}

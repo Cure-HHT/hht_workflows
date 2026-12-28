@@ -894,7 +894,7 @@ jobs:
       # routed channel.
       - name: Notify Slack on deploy success
         if: success()
-        uses: Cure-HHT/hht_workflows/.github/actions/slack-notify@76001cacd71e7b269cee66ec53369089adbd4065  # v3.3.0
+        uses: Cure-HHT/hht_workflows/.github/actions/slack-notify@ce7c8d6f106ef6dc3042981af975beedf9958b99  # v3.4.0
         with:
           event: deploy-success
           env: ${{ inputs.target-env }}
@@ -919,7 +919,7 @@ jobs:
       - name: Notify Slack on deploy failure
         if: failure()
         continue-on-error: true
-        uses: Cure-HHT/hht_workflows/.github/actions/slack-notify@76001cacd71e7b269cee66ec53369089adbd4065  # v3.3.0
+        uses: Cure-HHT/hht_workflows/.github/actions/slack-notify@ce7c8d6f106ef6dc3042981af975beedf9958b99  # v3.4.0
         with:
           event: deploy-failure
           env: ${{ inputs.target-env }}
@@ -1025,7 +1025,7 @@ jobs:
         uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6  # v4.1.2
 
       - name: Install Syft
-        uses: anchore/sbom-action/download-syft@e22c389904149dbc22b58101806040fa8d37a610  # v0
+        uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56  # v0.24.4
 
       - name: Generate SBOM (CycloneDX) for the deployed image
         env:
@@ -1057,7 +1057,7 @@ jobs:
       - name: Notify Slack on attest failure
         if: failure()
         continue-on-error: true
-        uses: Cure-HHT/hht_workflows/.github/actions/slack-notify@76001cacd71e7b269cee66ec53369089adbd4065  # v3.3.0
+        uses: Cure-HHT/hht_workflows/.github/actions/slack-notify@ce7c8d6f106ef6dc3042981af975beedf9958b99  # v3.4.0
         with:
           event: attest-failure
           env: ${{ inputs.target-env }}
