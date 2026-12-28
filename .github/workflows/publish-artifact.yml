@@ -101,6 +101,6 @@ jobs:
       actions: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - uses: Cure-HHT/hht_workflows/.github/actions/notify-failure@76001cacd71e7b269cee66ec53369089adbd4065  # v3.3.0
+      - uses: Cure-HHT/hht_workflows/.github/actions/notify-failure@ce7c8d6f106ef6dc3042981af975beedf9958b99  # v3.4.0
         with:
           doppler-identity-id: ${{ vars.SLACK_NOTIFY_DOPPLER_IDENTITY_ID }}
